@@ -6,11 +6,11 @@ const cli = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 const cards = fileURLToPath(new URL("../src/cardData/fixtures/oracle-cards-sample.jsonl", import.meta.url));
 
+/** The Game log lines: stdout holds the Game log, a blank line, then the turn each commander was cast. */
+const logLines = (stdout: string): string[] => stdout.split("\n\n")[0]!.split("\n");
+
 function events(stdout: string): Record<string, unknown>[] {
-  return stdout
-    .trimEnd()
-    .split("\n")
-    .map((line) => JSON.parse(line));
+  return logLines(stdout).map((line) => JSON.parse(line));
 }
 
 function run(...args: string[]) {
@@ -71,7 +71,7 @@ describe("cli", () => {
 
   describe("choosing the Game", () => {
     const play = (...extra: string[]) => run(fixture("sample-decklist.txt"), "--cards", cards, ...extra);
-    const lines = (stdout: string) => stdout.trimEnd().split("\n");
+    const lines = logLines;
 
     it("plays one Game to the default Horizon of 6 and prints the Game log as JSON lines", () => {
       const { status, stdout } = play("--seed", "1");
@@ -82,6 +82,13 @@ describe("cli", () => {
         `{"seq":0,"type":"setup","turn":0,"commanders":["Atraxa, Praetors' Voice"],"seed":1}`,
       );
       expect(lines(stdout).at(-1)).toBe('{"seq":33,"type":"turn-end","turn":6}');
+    });
+
+    it("prints the turn the commander was cast after the Game log, or that it was not cast", () => {
+      const { stdout } = play("--seed", "1");
+
+      // The CLI's Player agent passes every turn for now, so the commander stays in the command zone.
+      expect(stdout.split("\n\n")[1]).toBe("Atraxa, Praetors' Voice: not cast\n");
     });
 
     it("plays to the Horizon given by --horizon", () => {

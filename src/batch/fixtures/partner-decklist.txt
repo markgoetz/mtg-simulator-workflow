@@ -1,0 +1,10 @@
+Commander
+1 Thrasios, Triton Hero
+1 Tymna the Weaver
+
+Deck
+4 Forest
+4 Island
+3 Plains
+3 Swamp
+1 Command Tower

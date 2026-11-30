@@ -299,7 +299,12 @@ describe("runBatch turn rules", () => {
     expect(events.map((e) => e.type)).toEqual(["play-land", "illegal-action", "mana-spent", "cast", "illegal-action"]);
     expect(events[1]).toMatchObject({ card: "Rhystic Study", reason: "cannot pay {2}{U}" });
     expect(events[2]).toMatchObject({ land: "Forest", mana: "G" });
-    expect(events[3]).toMatchObject({ card: "Birds of Paradise", manaCost: "{G}", destination: "battlefield" });
+    expect(events[3]).toMatchObject({
+      card: "Birds of Paradise",
+      manaCost: "{G}",
+      destination: "battlefield",
+      from: "hand",
+    });
     expect(events[4]).toMatchObject({ card: "Jötun Grunt", reason: "cannot pay {1}{W}" });
   });
 
@@ -330,8 +335,16 @@ describe("runBatch turn rules", () => {
   });
 
   it.each([
-    ["a card that is not in hand", { type: "cast", card: "Counterspell" }, "Counterspell is not in hand"],
-    ["a commander", { type: "cast", card: "Atraxa, Praetors' Voice" }, "Atraxa, Praetors' Voice is not in hand"],
+    [
+      "a card that is not in hand or the command zone",
+      { type: "cast", card: "Counterspell" },
+      "Counterspell is not in hand or the command zone",
+    ],
+    [
+      "a commander that cannot be paid for",
+      { type: "cast", card: "Atraxa, Praetors' Voice" },
+      "cannot pay {G}{W}{U}{B}",
+    ],
     ["a land", { type: "cast", card: "Forest" }, "Forest is a land, so it is played rather than cast"],
   ] satisfies [string, Action, string][])("rejects casting %s", (_, action, reason) => {
     expect(play(14, 1, [action])).toMatchObject([{ type: "illegal-action", reason }]);
@@ -422,6 +435,82 @@ describe("runBatch turn rules", () => {
           ["Birds of Paradise", false, false],
         ],
       ],
+    ]);
+  });
+});
+
+describe("runBatch commanders", () => {
+  const readDecklist = (name: string) =>
+    parseDecklist(readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), "utf8"));
+  const commanderDecklist = readDecklist("commander-decklist.txt");
+  const FOREST: Action = { type: "play-land", card: "Forest" };
+  const PASS: Action = { type: "pass" };
+  const CAST_MARWYN: Action = { type: "cast", card: "Marwyn, the Nurturer" };
+
+  /** Plays the Marwyn fixture deck, recording the Game view at each decision. */
+  function play(seed: number, horizon: number, actions: Action[]) {
+    const views: GameView[] = [];
+    const agent = scriptedAgent(actions);
+    const playerAgent: PlayerAgent = {
+      ...agent,
+      chooseAction: (view) => {
+        views.push(view);
+        return agent.chooseAction(view);
+      },
+    };
+    const { gameLogs } = runBatch(commanderDecklist, { seed, horizon }, { cardCache, playerAgent });
+    return { log: gameLogs[0]!, views };
+  }
+
+  it("starts the commander in the command zone with no commander tax, not in the library", () => {
+    const { log, views } = play(2, 1, []);
+
+    expect(shuffleOf(log)).not.toContain("Marwyn, the Nurturer");
+    expect(views[0]!.commandZone.map((c) => [c.card.name, c.tax])).toEqual([["Marwyn, the Nurturer", 0]]);
+  });
+
+  // Seed 2: the opening hand holds five Forests, so a Forest can be played each turn.
+  it("casts the commander from the command zone once its mana cost can be paid", () => {
+    const { log, views } = play(2, 3, [FOREST, CAST_MARWYN, PASS, FOREST, PASS, FOREST, CAST_MARWYN]);
+    const events = log.events.filter((e) => ["cast", "illegal-action", "mana-spent"].includes(e.type));
+
+    expect(events.map((e) => [e.turn, e.type])).toEqual([
+      [1, "illegal-action"],
+      [3, "mana-spent"],
+      [3, "mana-spent"],
+      [3, "mana-spent"],
+      [3, "cast"],
+    ]);
+    expect(events[0]).toMatchObject({ card: "Marwyn, the Nurturer", reason: "cannot pay {2}{G}" });
+    expect(events.at(-1)).toMatchObject({
+      card: "Marwyn, the Nurturer",
+      manaCost: "{2}{G}",
+      destination: "battlefield",
+      from: "command-zone",
+      commanderTax: 0,
+    });
+    const last = views.at(-1)!;
+    expect(last.commandZone).toEqual([]);
+    expect(last.battlefield.map((p) => [p.card.name, p.summoningSick])).toContainEqual(["Marwyn, the Nurturer", true]);
+  });
+
+  it("starts both partner commanders in the command zone, each with no commander tax", () => {
+    const partners = readDecklist("partner-decklist.txt");
+    const views: GameView[] = [];
+    const playerAgent: PlayerAgent = {
+      ...scriptedAgent(),
+      chooseAction: (view) => {
+        views.push(view);
+        return { type: "pass" };
+      },
+    };
+
+    const { gameLogs } = runBatch(partners, { seed: 1, horizon: 1 }, { cardCache, playerAgent });
+
+    expect(gameLogs[0]!.events[0]).toMatchObject({ commanders: ["Thrasios, Triton Hero", "Tymna the Weaver"] });
+    expect(views[0]!.commandZone.map((c) => [c.card.name, c.tax])).toEqual([
+      ["Thrasios, Triton Hero", 0],
+      ["Tymna the Weaver", 0],
     ]);
   });
 });

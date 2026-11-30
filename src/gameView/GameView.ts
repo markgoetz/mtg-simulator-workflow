@@ -8,13 +8,20 @@ export interface PermanentView {
   summoningSick: boolean;
 }
 
+/** A commander in the command zone, with the commander tax its next cast adds as generic mana. */
+export interface CommanderView {
+  card: CardData;
+  tax: number;
+}
+
 /** What a Player agent may see of a Game at a decision. The rules engine builds it. */
 export default interface GameView {
   turn: number;
   horizon: number;
   hand: readonly CardData[];
   battlefield: readonly PermanentView[];
-  commandZone: readonly CardData[];
+  /** The commanders in the command zone now; a commander on the battlefield is not listed. */
+  commandZone: readonly CommanderView[];
   librarySize: number;
   /** Mulligans taken so far this Game. */
   mulligansTaken: number;
