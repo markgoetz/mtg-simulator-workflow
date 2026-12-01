@@ -2,7 +2,7 @@ import type { CardData } from "../cardData/index.js";
 import CastingError from "./CastingError.js";
 import type CommandZone from "./CommandZone.js";
 import hasType from "./hasType.js";
-import parseManaCost, { type ManaCost } from "./parseManaCost.js";
+import parseManaCost, { type ManaCost, type ManaCostText } from "./parseManaCost.js";
 import type { ManaPayment } from "./payManaCost.js";
 import type Permanent from "./Permanent.js";
 import payWithLands from "./payWithLands.js";
@@ -25,9 +25,9 @@ export interface CastingCost {
 }
 
 /** A mana symbol the engine does not support makes the card uncastable rather than ending the Game. */
-function parseCost(manaCost: string, name: string): ManaCost {
+function parseCost(text: ManaCostText): ManaCost {
   try {
-    return parseManaCost({ manaCost, cardName: name });
+    return parseManaCost(text);
   } catch (error) {
     throw new CastingError((error as Error).message, { cause: error });
   }
@@ -45,7 +45,7 @@ export default function castingCost(name: string, zones: CastingZones): CastingC
   const manaCost = card.faces[0]?.manaCost ?? card.manaCost;
   if (manaCost === "") throw new CastingError(`${name} has no mana cost`);
   const tax = fromHand ? 0 : zones.commandZone.tax(card);
-  const cost = parseCost(manaCost, name);
+  const cost = parseCost({ manaCost, cardName: name });
   cost.generic += tax;
   const payments = payWithLands({ cost, battlefield: zones.battlefield, commanderColours: zones.commanderColours });
   const taxText = tax > 0 ? ` plus {${tax}} commander tax` : "";
