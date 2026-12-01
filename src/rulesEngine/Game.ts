@@ -49,8 +49,8 @@ export default class Game {
 
   /** Notes unsupported and opponent-facing cards, shuffles and settles the opening hand. The player is on the draw. */
   start(chooser: OpeningHandChooser): void {
-    const { commanders, seed, recorder } = this.options;
-    recorder.record({ type: "setup", turn: 0, commanders: commanders.map((c) => c.name), seed });
+    const { commanders, seed, gameNumber, horizon, recorder } = this.options;
+    recorder.record({ type: "setup", turn: 0, commanders: commanders.map((c) => c.name), seed, gameNumber, horizon });
     recordCardEffects(this.options.effects, recorder);
     recorder.record({ type: "shuffle", turn: 0, library: this.library.map((c) => c.name) });
     this.hand.chooseOpening(chooser);

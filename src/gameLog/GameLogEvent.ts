@@ -1,6 +1,6 @@
 /** An event before the recorder gives it a sequence number. */
 export type GameLogEventBody =
-  | { type: "setup"; turn: number; commanders: string[]; seed: number }
+  | { type: "setup"; turn: number; commanders: string[]; seed: number; gameNumber: number; horizon: number }
   // Recorded at setup for each card the rules engine must not play, with why (an Unsupported card).
   | { type: "unsupported-card"; turn: number; card: string; reason: string; detail: string }
   // Recorded at setup for each Opponent-facing card: the parts that do nothing in a goldfish.

@@ -9,6 +9,8 @@ export interface PlayGameOptions {
   /** The cards to shuffle into the library, commanders excluded. */
   library: CardData[];
   seed: number;
+  /** The Game's place in its Batch, counting from 1. */
+  gameNumber: number;
   horizon: number;
   /** Each card's translated effect, by name, shared by every Game in the Batch. */
   effects: ReadonlyMap<string, CardEffects>;
@@ -31,12 +33,13 @@ export default function playGame({
   commanders,
   library,
   seed,
+  gameNumber,
   horizon,
   effects,
   playerAgent,
 }: PlayGameOptions): GameLog {
   const recorder = createGameLogRecorder();
-  const game = new Game({ commanders, library, seed, horizon, recorder, effects });
+  const game = new Game({ commanders, library, seed, gameNumber, horizon, recorder, effects });
 
   game.start(playerAgent);
   while (!game.isOver()) {
