@@ -58,33 +58,49 @@ Entry points sit outside the folders and hold no logic: `src/main.ts` (the `npm 
 
 ## Dependency direction
 
-Dependencies point one way, from `cli` down to `decklist`. To keep the diagram readable it shows the edges that define the architecture; the table after it lists every import.
+Each module is grouped under the pipeline step it carries out, with the steps in order from left to right. Arrows point from a module to the module it imports, so an arrow pointing left means a later step depends on an earlier one. Dependencies still never form a cycle. To keep the diagram readable it shows the edges that define the architecture; the table after it lists every import.
 
 ```mermaid
----
-config:
-  layout: elk
-  elk:
-    mergeEdges: true
-    nodePlacementStrategy: LINEAR_SEGMENTS
----
-flowchart TD
-    findings["findings (planned)"]
-    effectSchema["effectSchema (planned)"]
+flowchart LR
+    cli["cli (drives every step)"]
 
-    cli --> batch
+    subgraph parse["Step 1 · Parse"]
+        decklist
+    end
+    subgraph resolve["Step 2 · Resolve"]
+        cardData
+    end
+    subgraph validate["Step 3 · Validate"]
+        commanderRules
+    end
+    subgraph play["Step 4 · Play"]
+        batch
+        rulesEngine
+        playerAgent
+        gameView
+        effectSchema["effectSchema (planned)"]
+    end
+    subgraph record["Step 5 · Record"]
+        gameLog
+    end
+    subgraph report["Step 6 · Report"]
+        findings["findings (planned)"]
+    end
+
+    cli ~~~ decklist
     cli --> commanderRules
+    cli --> batch
+    decklist <-- cardData
+    cardData <-- commanderRules
+    cardData <-- gameView
     batch --> rulesEngine
     batch --> playerAgent
-    batch -.-> findings
-    commanderRules --> cardData
     rulesEngine --> gameView
-    rulesEngine --> gameLog
-    rulesEngine -.-> effectSchema
     playerAgent --> gameView
-    findings -.-> gameLog
-    gameView --> cardData
-    cardData --> decklist
+    rulesEngine -.-> effectSchema
+    rulesEngine --> gameLog
+    batch -.-> findings
+    gameLog <-.- findings
 ```
 
 Dotted edges and boxes are planned. Most folders also use the `CardData` and `Decklist` types; those edges are left out of the diagram and listed in the table.
