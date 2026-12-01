@@ -83,7 +83,7 @@ describe("cli", () => {
 
       expect(status).toBe(0);
       expect(logLines(stdout)[0]).toBe(
-        `{"seq":0,"type":"setup","turn":0,"commanders":["Atraxa, Praetors' Voice"],"seed":1}`,
+        `{"seq":0,"type":"setup","turn":0,"commanders":["Atraxa, Praetors' Voice"],"seed":1,"gameNumber":1,"horizon":6}`,
       );
       expect(turnsPlayed(stdout)).toEqual([1, 2, 3, 4, 5, 6]);
       expect(events(stdout).at(-1)).toMatchObject({ type: "turn-end", turn: 6 });

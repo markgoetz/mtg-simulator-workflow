@@ -68,7 +68,15 @@ describe("runBatch", () => {
       [16, 2, "pass"],
       [17, 2, "turn-end"],
     ]);
-    expect(log.events[0]).toMatchObject({ commanders: ["Atraxa, Praetors' Voice"], seed: 1 });
+    expect(log.events[0]).toEqual({
+      seq: 0,
+      type: "setup",
+      turn: 0,
+      commanders: ["Atraxa, Praetors' Voice"],
+      seed: 1,
+      gameNumber: 1,
+      horizon: 2,
+    });
   });
 
   it("plays to the configured Horizon", () => {
@@ -616,6 +624,16 @@ describe("runBatch with several Games", () => {
     expect(setupSeeds(gameLogs)).toEqual([5, 6, 7]);
   });
 
+  it("records each Game's place in its Batch and the Horizon in its setup event", () => {
+    const { gameLogs } = playBatch({ seed: 5, games: 3 });
+
+    expect(gameLogs.map((log) => log.events[0])).toMatchObject([
+      { gameNumber: 1, seed: 5, horizon: 2 },
+      { gameNumber: 2, seed: 6, horizon: 2 },
+      { gameNumber: 3, seed: 7, horizon: 2 },
+    ]);
+  });
+
   it("wraps a Game seed past the largest seed back to 0", () => {
     expect(setupSeeds(playBatch({ seed: MAX_SEED - 1, games: 3 }).gameLogs)).toEqual([MAX_SEED - 1, MAX_SEED, 0]);
   });
@@ -624,7 +642,9 @@ describe("runBatch with several Games", () => {
     const { gameLogs } = playBatch({ seed: 5, games: 3 });
     const replay = playBatch({ seed: 7, games: 1 }).gameLogs[0]!;
 
-    expect(gameLogs[2]).toEqual(replay);
+    // Only the setup event differs: it names the Game's place in its Batch.
+    expect(gameLogs[2]!.events[0]).toEqual({ ...replay.events[0], gameNumber: 3 });
+    expect(gameLogs[2]!.events.slice(1)).toEqual(replay.events.slice(1));
   });
 
   it("produces the same Game logs for the same Decklist and Batch seed", () => {

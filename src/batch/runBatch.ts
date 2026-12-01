@@ -39,13 +39,21 @@ export default function runBatch({ decklist, config, deps }: RunBatchOptions): B
   const { commanders, cards } = resolveDecklist(decklist, deps.cardCache);
   const library: CardData[] = cards.flatMap(({ cardData, quantity }) => Array<CardData>(quantity).fill(cardData));
 
-  const gameLogs = Array.from({ length: config.games }, (_, game) => {
-    const seed = (config.seed + game) % (MAX_SEED + 1);
+  const gameLogs = Array.from({ length: config.games }, (_, index) => {
+    const gameNumber = index + 1;
+    const seed = (config.seed + index) % (MAX_SEED + 1);
     try {
-      return playGame({ commanders, library, seed, horizon: config.horizon, playerAgent: deps.createPlayerAgent() });
+      return playGame({
+        commanders,
+        library,
+        seed,
+        gameNumber,
+        horizon: config.horizon,
+        playerAgent: deps.createPlayerAgent(),
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`Game ${game + 1} of ${config.games} (seed ${seed}) failed: ${message}`, { cause: error });
+      throw new Error(`Game ${gameNumber} of ${config.games} (seed ${seed}) failed: ${message}`, { cause: error });
     }
   });
   return { seed: config.seed, gameLogs };

@@ -21,6 +21,8 @@ export interface GameOptions {
   /** The cards to shuffle into the library, commanders excluded. */
   library: CardData[];
   seed: number;
+  /** The Game's place in its Batch, counting from 1. */
+  gameNumber: number;
   horizon: number;
   recorder: GameLogRecorder;
 }
@@ -57,8 +59,8 @@ export default class Game {
 
   /** Shuffles the library and settles the opening hand with the chooser. The player is on the draw. */
   start(chooser: OpeningHandChooser): void {
-    const { commanders, seed, recorder } = this.options;
-    recorder.record({ type: "setup", turn: 0, commanders: commanders.map((c) => c.name), seed });
+    const { commanders, seed, gameNumber, horizon, recorder } = this.options;
+    recorder.record({ type: "setup", turn: 0, commanders: commanders.map((c) => c.name), seed, gameNumber, horizon });
     recorder.record({ type: "shuffle", turn: 0, library: this.library.map((c) => c.name) });
     this.hand.chooseOpening(chooser);
   }

@@ -8,6 +8,8 @@ export interface PlayGameOptions {
   /** The cards to shuffle into the library, commanders excluded. */
   library: CardData[];
   seed: number;
+  /** The Game's place in its Batch, counting from 1. */
+  gameNumber: number;
   horizon: number;
   playerAgent: PlayerAgent;
 }
@@ -24,9 +26,16 @@ const perform: Record<Exclude<Action["type"], "pass">, (game: Game, card: string
 };
 
 /** Plays one Game to the Horizon, asking the Player agent for every decision, and returns its Game log. */
-export default function playGame({ commanders, library, seed, horizon, playerAgent }: PlayGameOptions): GameLog {
+export default function playGame({
+  commanders,
+  library,
+  seed,
+  gameNumber,
+  horizon,
+  playerAgent,
+}: PlayGameOptions): GameLog {
   const recorder = createGameLogRecorder();
-  const game = new Game({ commanders, library, seed, horizon, recorder });
+  const game = new Game({ commanders, library, seed, gameNumber, horizon, recorder });
 
   game.start(playerAgent);
   while (!game.isOver()) {
