@@ -10,7 +10,7 @@ This document describes the system as built today and marks the parts that are p
 - **Legal by construction.** The rules engine decides what is allowed; the Player agent only decides what to do. An illegal choice is recorded, not executed.
 - **Findings come only from Game logs.** The report can never disagree with what happened in the Games, and any surprising number can be traced to a log.
 - **LLM cost is paid once per card, not per Game.** Card effects are translated once into a validated, cached schema and executed deterministically (ADR 0001). Only the optional LLM Player agent spends tokens per Game.
-- **Offline, fast tests.** Every external dependency (card cache, Player agent, effect translator, LLM client) is injected, so the default suite never touches the network or an LLM.
+- **Offline, fast tests.** Every external dependency (card cache, Player agent, effect translator, LLM client) is injected, so the test suite never touches the network or an LLM. Tests against a live LLM or the Scryfall API are out of scope and will never be added, not even as opt-in tests.
 
 ## The pipeline
 
@@ -145,8 +145,27 @@ Injected dependencies:
 | Player agent                  | heuristic _(#26)_ or LLM _(#12)_            | `scriptedAgent`                     |
 | Effect translator _(planned)_ | LLM, cached in `data/effects/` _(#9)_       | recorded translations               |
 | LLM client _(planned)_        | Anthropic API, key from `ANTHROPIC_API_KEY` | fake client with known token counts |
+| Scryfall API                  | `downloadCardCache`, via `cards:refresh`    | never called; fixture Card cache    |
 
-Cross-folder CLI tests in `test/` run the real process against fixture Decklists. Live Scryfall and LLM tests will be opt-in.
+Cross-folder CLI tests in `test/` run the real process against fixture Decklists.
+
+```mermaid
+flowchart LR
+    subgraph inScope[Tested: offline, always run]
+        fixtures[(Fixture Card cache)] --> seam[runBatch / CLI]
+        scripted[scriptedAgent] --> seam
+        fake[Fake LLM client] --> seam
+        recorded[Recorded translations] --> seam
+    end
+    subgraph outOfScope[Out of scope: never tested, not even opt-in]
+        llm[Live LLM calls<br/>Anthropic API]
+        scryfall[Live Scryfall API calls]
+    end
+    llm -.-x seam
+    scryfall -.-x seam
+```
+
+**Live LLM and Scryfall API tests are out of scope.** No test calls a live LLM or the Scryfall API, and there will be no opt-in, environment-gated or manual live test suite either. The code that talks to these services (the LLM client and `downloadCardCache`) stays a thin adapter behind an injected interface. Everything above it is tested with fakes and fixtures, and the adapters themselves are checked by running the tool, not by a test.
 
 ## Data on disk
 
@@ -175,4 +194,5 @@ Cross-folder CLI tests in `test/` run the real process against fixture Decklists
 
 - **`commanderRules/` is not in the dependency direction in `docs/development-standards.md`.** It sits beside `batch` under `cli` and uses `cardData` and `decklist`. The standards' folder list and dependency rule should name it.
 - **"Run" versus "Batch".** The spec (#1) and some issues say "Run"; `GLOSSARY.md` uses Batch and lists Run under _Avoid_. Code and new docs use Batch.
+- **#12 still asks for an opt-in live test.** Its acceptance criteria say "an opt-in live test checks a real call". That conflicts with the rule above that live LLM tests are out of scope, so that criterion should be removed from the issue.
 - **Where Game logs go for a large Batch.** Today they are returned in memory and printed. With hundreds of Games and an LLM agent, they will probably need to be written to disk as they complete, both for memory and so that a Batch stopped by the cost cap keeps its logs.
