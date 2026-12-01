@@ -57,6 +57,7 @@ Coding standards for this repo. `/code-review` checks changes against this docum
 ## Pull requests
 
 - **Merge PRs with squash merge, always.** Each PR lands on `main` as a single commit; do not use merge commits or rebase merges.
+- **Resolve conflicts by merging, never by rebasing.** When a branch conflicts with `main` (or another branch it depends on), merge that branch into yours (`git merge origin/main`), resolve the conflicts and push a merge commit. Never rebase to resolve conflicts: rebasing rewrites history and needs a force-push. The squash merge flattens the merge commit anyway.
 - **Delete the remote branch after merging.** For example, `gh pr merge --squash --delete-branch`.
 - **Never commit to local `main`.** Work on a branch and merge it through a PR. Squash merges rewrite history, so a commit made on local `main` diverges from `origin/main` once its PR is squashed. Keep local `main` in step with `origin/main` (`git pull --ff-only`).
 
