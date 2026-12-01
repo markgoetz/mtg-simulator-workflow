@@ -27,7 +27,7 @@ export interface RunBatchOptions {
 }
 
 export interface BatchResult {
-  /** The Batch seed, which with the Decklist and Player agent reproduces every Game. */
+  /** The Batch seed, which with the Decklist, the Player agent, the Horizon and the number of Games reproduces every Game. */
   seed: number;
   /** One Game log per Game, in the order the Games were played. */
   gameLogs: GameLog[];
@@ -39,14 +39,14 @@ export default function runBatch({ decklist, config, deps }: RunBatchOptions): B
   const { commanders, cards } = resolveDecklist(decklist, deps.cardCache);
   const library: CardData[] = cards.flatMap(({ cardData, quantity }) => Array<CardData>(quantity).fill(cardData));
 
-  const gameLogs = Array.from({ length: config.games }, (_, game) =>
-    playGame({
-      commanders,
-      library,
-      seed: (config.seed + game) % (MAX_SEED + 1),
-      horizon: config.horizon,
-      playerAgent: deps.createPlayerAgent(),
-    }),
-  );
+  const gameLogs = Array.from({ length: config.games }, (_, game) => {
+    const seed = (config.seed + game) % (MAX_SEED + 1);
+    try {
+      return playGame({ commanders, library, seed, horizon: config.horizon, playerAgent: deps.createPlayerAgent() });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`Game ${game + 1} of ${config.games} (seed ${seed}) failed: ${message}`, { cause: error });
+    }
+  });
   return { seed: config.seed, gameLogs };
 }

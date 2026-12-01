@@ -7,7 +7,8 @@ import type { GameLog } from "../gameLog/index.js";
 import type { GameView } from "../gameView/index.js";
 import { heuristicAgent, scriptedAgent, type Action, type PlayerAgent } from "../playerAgent/index.js";
 import runBatch from "./runBatch.js";
-import { MAX_SEED } from "./validateBatchConfig.js";
+import { MAX_ACTIONS_PER_TURN } from "./playGame.js";
+import { MAX_GAMES, MAX_SEED } from "./validateBatchConfig.js";
 
 const cardCache = loadCardCache(
   fileURLToPath(new URL("../cardData/fixtures/oracle-cards-sample.jsonl", import.meta.url)),
@@ -623,8 +624,7 @@ describe("runBatch with several Games", () => {
     const { gameLogs } = playBatch({ seed: 5, games: 3 });
     const replay = playBatch({ seed: 7, games: 1 }).gameLogs[0]!;
 
-    // The setup event names the Game's place in its Batch; everything after it is the same Game.
-    expect(gameLogs[2]!.events.slice(1)).toEqual(replay.events.slice(1));
+    expect(gameLogs[2]).toEqual(replay);
   });
 
   it("produces the same Game logs for the same Decklist and Batch seed", () => {
@@ -639,7 +639,20 @@ describe("runBatch with several Games", () => {
     );
   });
 
-  it.each([0, -1, 1.5, Number.NaN])("rejects the invalid number of Games %s", (games) => {
-    expect(() => playBatch({ seed: 1, games })).toThrow(`games must be a positive integer, got ${games}`);
+  it.each([0, -1, 1.5, Number.NaN, MAX_GAMES + 1])("rejects the invalid number of Games %s", (games) => {
+    expect(() => playBatch({ seed: 1, games })).toThrow(
+      `games must be an integer from 1 to ${MAX_GAMES}, got ${games}`,
+    );
+  });
+
+  it("names the Game and its seed when a Game fails, so it can be replayed on its own", () => {
+    const neverPasses = (): PlayerAgent => ({
+      ...scriptedAgent(),
+      chooseAction: () => ({ type: "attack", card: "Forest" }),
+    });
+
+    expect(() => playBatch({ seed: 5, games: 3 }, neverPasses)).toThrow(
+      `Game 1 of 3 (seed 5) failed: The Player agent took ${MAX_ACTIONS_PER_TURN} actions on turn 1 without passing`,
+    );
   });
 });
