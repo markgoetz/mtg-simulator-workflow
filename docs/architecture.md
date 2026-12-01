@@ -58,20 +58,19 @@ Entry points sit outside the folders and hold no logic: `src/main.ts` (the `npm 
 
 ## Dependency direction
 
-Each module is grouped under the pipeline step it carries out, with the steps in order from left to right. Arrows point from a module to the module it imports, so an arrow pointing left means a later step depends on an earlier one. Dependencies still never form a cycle. To keep the diagram readable it shows the edges that define the architecture; the table after it lists every import.
+Each module is grouped under the pipeline step it carries out, with the steps in order from left to right. Dependencies never form a cycle. To keep the diagram readable it shows the edges that define the architecture; the table after it lists every import.
 
 ```mermaid
 flowchart LR
     cli["cli (drives every step)"]
-
-    subgraph parse["Parse"]
-        decklist
+    subgraph validate["Validate"]
+        commanderRules
     end
     subgraph resolve["Resolve"]
         cardData
     end
-    subgraph validate["Validate"]
-        commanderRules
+    subgraph parse["Parse"]
+        decklist
     end
     subgraph play["Play"]
         batch
@@ -87,15 +86,12 @@ flowchart LR
         findings["findings (planned)"]
     end
 
-    %% Backward dependencies are written earlier <--> later so the layout keeps
-    %% the steps in pipeline order; linkStyle then drops the later end's arrowhead.
-    %% Link indices count every link above, including the invisible ~~~ one.
     cli ~~~ decklist
     cli --> commanderRules
     cli --> batch
-    decklist <--> cardData
-    cardData <--> commanderRules
-    cardData <--> gameView
+    commanderRules --> cardData
+    gameView ---> cardData
+    cardData ---> decklist
     batch --> rulesEngine
     batch --> playerAgent
     rulesEngine --> gameView
@@ -103,9 +99,7 @@ flowchart LR
     rulesEngine -.-> effectSchema
     rulesEngine --> gameLog
     batch -.-> findings
-    gameLog <-.-> findings
-
-    linkStyle 3,4,5,13 marker-end:none
+    findings -.-> gameLog
 ```
 
 Dotted edges and boxes are planned. Most folders also use the `CardData` and `Decklist` types; those edges are left out of the diagram and listed in the table.
