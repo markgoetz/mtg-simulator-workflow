@@ -38,6 +38,7 @@ Coding standards for this repo. `/code-review` checks changes against this docum
   - any argument is a **boolean** (a bare `true` or `false` at a call site says nothing about what it means);
   - **two or more arguments share a type** (for example two `string`s or two `CardData`s), where swapping them would still type-check.
 - Destructure the object in the signature (`function f({ seed, horizon }: BatchConfig)`) and give the parameter type a name when it is exported or reused.
+- A primary argument followed by an optional options object is fine (`parseDecklist(text, options)`, `scriptedAgent(actions, options)`).
 - Single-argument functions are fine as they are. Callbacks whose signature is fixed by someone else (array methods, sort comparators, Node APIs) are exempt.
 
 ## Linting, formatting and checks
