@@ -27,11 +27,11 @@ describe("createGameLogWriter", () => {
     const write = createGameLogWriter({ directory, games: 2 });
 
     write(logOf(1));
-    expect(readdirSync(directory)).toEqual(["game-001.jsonl"]);
+    expect(readdirSync(directory)).toEqual(["game-1.jsonl"]);
 
     write(logOf(2));
-    expect(readdirSync(directory)).toEqual(["game-001.jsonl", "game-002.jsonl"]);
-    expect(readFileSync(join(directory, "game-002.jsonl"), "utf8")).toBe(
+    expect(readdirSync(directory)).toEqual(["game-1.jsonl", "game-2.jsonl"]);
+    expect(readFileSync(join(directory, "game-2.jsonl"), "utf8")).toBe(
       [
         `{"seq":0,"type":"setup","turn":0,"commanders":["Marwyn, the Nurturer"],"seed":2,"gameNumber":2,"horizon":1}`,
         `{"seq":1,"type":"turn-start","turn":1}`,
@@ -40,14 +40,24 @@ describe("createGameLogWriter", () => {
     );
   });
 
-  it("pads Game numbers to the width of the number of Games, so the files sort in Game order", () => {
+  it("pads Game numbers to the number of digits in the number of Games, so the files sort in Game order", () => {
     const directory = freshDirectory();
-    const write = createGameLogWriter({ directory, games: 1000 });
+    const write = createGameLogWriter({ directory, games: 20000 });
 
     write(logOf(1));
-    write(logOf(1000));
+    write(logOf(20000));
 
-    expect(readdirSync(directory)).toEqual(["game-0001.jsonl", "game-1000.jsonl"]);
+    expect(readdirSync(directory)).toEqual(["game-00001.jsonl", "game-20000.jsonl"]);
+  });
+
+  it("does not pad the Game numbers of a Batch of fewer than ten Games", () => {
+    const directory = freshDirectory();
+    const write = createGameLogWriter({ directory, games: 9 });
+
+    write(logOf(1));
+    write(logOf(9));
+
+    expect(readdirSync(directory)).toEqual(["game-1.jsonl", "game-9.jsonl"]);
   });
 
   it("works out the file name width without one argument per Game, so a very large Batch does not overflow", () => {
@@ -83,7 +93,7 @@ describe("createGameLogWriter", () => {
 
     createGameLogWriter({ directory, games: 1 })(logOf(1));
 
-    expect(readdirSync(directory)).toEqual([".DS_Store", "game-001.jsonl"]);
+    expect(readdirSync(directory)).toEqual([".DS_Store", "game-1.jsonl"]);
   });
 
   it("names the files that keep a directory from being empty", () => {

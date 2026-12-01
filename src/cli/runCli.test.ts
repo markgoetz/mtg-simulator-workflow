@@ -127,7 +127,7 @@ describe("runCli Batch", () => {
   it("writes each Game's log, seeded one higher than the Game before it", () => {
     const { logs, gameLogs } = playMarwyn("--seed", "41", "--games", "3", "--horizon", "1");
 
-    expect(readdirSync(logs)).toEqual(["game-001.jsonl", "game-002.jsonl", "game-003.jsonl"]);
+    expect(readdirSync(logs)).toEqual(["game-1.jsonl", "game-2.jsonl", "game-3.jsonl"]);
     expect(gameLogs().map(([setup]) => [setup?.gameNumber, setup?.seed])).toEqual([
       [1, 41],
       [2, 42],

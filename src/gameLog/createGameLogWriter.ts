@@ -15,9 +15,6 @@ export interface GameLogWriterOptions {
 /** Writes one Game log to its own file. */
 export type GameLogWriter = (log: GameLog) => void;
 
-/** The smallest width for the Game number in a file name, so small Batches still sort well by name. */
-const MIN_NUMBER_WIDTH = 3;
-
 function gameNumberOf(log: GameLog): number {
   const setup = log.events.find((e) => e.type === "setup");
   if (setup?.type !== "setup") throw new Error("The Game log has no setup event giving its Game number");
@@ -59,8 +56,8 @@ function checkEmpty(directory: string): void {
 
 /**
  * Prepares the directory, before any Game is played, and returns a writer that saves each Game log as soon as it is
- * given: JSON lines in its own file, game-<number>.jsonl, with the Game numbers padded to one width so that the files
- * sort in Game order. Throws if the directory already holds files other than hidden ones, unless replacing it.
+ * given: JSON lines in its own file, game-<number>.jsonl, with the Game numbers padded to the number of digits in the
+ * number of Games, so that the files sort in Game order. Throws if the directory already holds files other than hidden ones, unless replacing it.
  */
 export default function createGameLogWriter({
   directory,
@@ -71,7 +68,8 @@ export default function createGameLogWriter({
   makeDirectory(directory);
   checkEmpty(directory);
 
-  const width = Math.max(MIN_NUMBER_WIDTH, String(games).length);
+  // As many digits as the number of Games, so every file name in a Batch has the same length.
+  const width = String(games).length;
   return (log) => {
     const file = join(directory, `game-${String(gameNumberOf(log)).padStart(width, "0")}.jsonl`);
     writeFileSync(file, `${formatGameLog(log)}\n`);

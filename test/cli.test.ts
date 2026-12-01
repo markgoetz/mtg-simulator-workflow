@@ -137,7 +137,7 @@ describe("cli", () => {
       const { summary } = play("--seed", "1", "--games", "2", "--logs", directory);
 
       expect(summary["Game logs"]).toBe(directory);
-      expect(readdirSync(directory)).toEqual(["game-001.jsonl", "game-002.jsonl"]);
+      expect(readdirSync(directory)).toEqual(["game-1.jsonl", "game-2.jsonl"]);
     });
 
     it("plays to the Horizon given by --horizon", () => {
@@ -218,7 +218,7 @@ describe("cli", () => {
       );
 
       expect(second.status).toBe(0);
-      expect(readdirSync(second.logs)).toEqual(["game-001.jsonl", "game-002.jsonl"]);
+      expect(readdirSync(second.logs)).toEqual(["game-1.jsonl", "game-2.jsonl"]);
     });
 
     it("keeps Batches of different Decklists with the same seed apart", () => {
