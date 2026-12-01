@@ -3,7 +3,7 @@ import prettier from "eslint-config-prettier";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["node_modules/", "dist/", "data/", ".dependency-cruiser.cjs"] },
+  { ignores: ["node_modules/", "dist/", "data/", ".dependency-cruiser.cjs", ".claude/worktrees/"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   prettier,
