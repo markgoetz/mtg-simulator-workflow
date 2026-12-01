@@ -58,34 +58,60 @@ Entry points sit outside the folders and hold no logic: `src/main.ts` (the `npm 
 
 ## Dependency direction
 
+Folders are grouped into layers, and a folder depends only on layers below it. To keep the diagram readable it shows the edges that define the architecture; the table after it lists every import.
+
 ```mermaid
 flowchart TD
+    subgraph entry["Entry"]
+        cli
+    end
+    subgraph orchestration["Orchestration"]
+        batch
+        commanderRules
+    end
+    subgraph play["Play"]
+        rulesEngine
+        playerAgent
+        findings["findings (planned)"]
+    end
+    subgraph contracts["Shared contracts"]
+        gameView
+        gameLog
+        effectSchema["effectSchema (planned)"]
+    end
+    subgraph cards["Card data"]
+        cardData
+        decklist
+    end
+
     cli --> batch
     cli --> commanderRules
-    cli --> playerAgent
-    cli --> gameLog
-    cli --> cardData
-    cli --> decklist
-    batch --> decklist
     batch --> rulesEngine
     batch --> playerAgent
     batch -.-> findings
     rulesEngine --> gameView
     rulesEngine --> gameLog
-    rulesEngine --> cardData
     rulesEngine -.-> effectSchema
     playerAgent --> gameView
-    playerAgent --> cardData
     findings -.-> gameLog
-    commanderRules --> cardData
-    commanderRules --> decklist
-    batch --> cardData
-    batch --> gameLog
-    gameView --> cardData
-    cardData --> decklist
+    contracts --> cards
 ```
 
-Dotted edges are planned; solid edges are the imports in `src/` today (`cli` also wires the Player agent and formats the Game log). The rules that matter, all enforced by `npm run check:deps` (`.dependency-cruiser.cjs`):
+Dotted edges and boxes are planned. The single `Shared contracts → Card data` edge stands for every folder's use of `CardData` and `Decklist` types, which would otherwise draw an arrow from nearly every box.
+
+| Folder           | Imports today                                                               |
+| ---------------- | --------------------------------------------------------------------------- |
+| `cli`            | `batch`, `commanderRules`, `playerAgent`, `gameLog`, `cardData`, `decklist` |
+| `batch`          | `rulesEngine`, `playerAgent`, `gameLog`, `cardData`, `decklist`             |
+| `commanderRules` | `cardData`, `decklist`                                                      |
+| `rulesEngine`    | `gameView`, `gameLog`, `cardData`                                           |
+| `playerAgent`    | `gameView`, `cardData`                                                      |
+| `gameView`       | `cardData`                                                                  |
+| `gameLog`        | —                                                                           |
+| `cardData`       | `decklist`                                                                  |
+| `decklist`       | —                                                                           |
+
+The rules that matter, all enforced by `npm run check:deps` (`.dependency-cruiser.cjs`):
 
 - **One way only.** Nothing imports `cli`; only `cli` imports `batch`.
 - **The rules engine and the Player agent never import each other.** They meet only in `batch`, and the Player agent sees the Game only through `GameView`. This is what lets an LLM agent, a heuristic agent and a scripted agent be swapped without touching the engine.
