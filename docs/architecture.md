@@ -61,6 +61,13 @@ Entry points sit outside the folders and hold no logic: `src/main.ts` (the `npm 
 Folders are grouped into layers, and a folder depends only on layers below it. To keep the diagram readable it shows the edges that define the architecture; the table after it lists every import.
 
 ```mermaid
+---
+config:
+  layout: elk
+  elk:
+    mergeEdges: true
+    nodePlacementStrategy: LINEAR_SEGMENTS
+---
 flowchart TD
     subgraph entry["Entry"]
         cli
