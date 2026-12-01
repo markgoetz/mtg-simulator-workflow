@@ -6,3 +6,10 @@ export default function hasType(card: CardData, type: string): boolean {
   const types = frontTypeLine.split("—")[0]!.split(/\s+/);
   return types.includes(type);
 }
+
+const PERMANENT_TYPES = ["Creature", "Artifact", "Enchantment", "Planeswalker", "Battle"];
+
+/** Whether the card stays on the battlefield once it resolves, rather than going to the graveyard. */
+export const isPermanent = (card: CardData) => PERMANENT_TYPES.some((type) => hasType(card, type));
+
+export const isCreature = (card: CardData) => hasType(card, "Creature");

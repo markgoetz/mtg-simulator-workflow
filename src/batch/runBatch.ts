@@ -1,6 +1,7 @@
 import type { CardData, CardCache } from "../cardData/index.js";
 import { resolveDecklist } from "../cardData/index.js";
 import type { Decklist } from "../decklist/index.js";
+import { translateCard, type CardEffects, type EffectTranslator } from "../effectSchema/index.js";
 import { createGameLogRecorder, type GameLog } from "../gameLog/index.js";
 import type { Action, PlayerAgent } from "../playerAgent/index.js";
 import { Game } from "../rulesEngine/index.js";
@@ -14,6 +15,8 @@ export interface BatchConfig {
 export interface BatchDeps {
   cardCache: CardCache;
   playerAgent: PlayerAgent;
+  /** Translates each card's oracle text into the effect schema; tests inject recorded translations. */
+  effectTranslator: EffectTranslator;
 }
 
 export interface RunBatchOptions {
@@ -42,8 +45,13 @@ export default function runBatch({ decklist, config, deps }: RunBatchOptions): B
   validateBatchConfig(config);
   const { commanders, cards } = resolveDecklist(decklist, deps.cardCache);
   const library: CardData[] = cards.flatMap(({ cardData, quantity }) => Array<CardData>(quantity).fill(cardData));
+  const effects = new Map<string, CardEffects>();
+  for (const card of [...commanders, ...library]) {
+    if (!effects.has(card.name)) effects.set(card.name, translateCard({ card, translator: deps.effectTranslator }));
+  }
   const recorder = createGameLogRecorder();
-  const game = new Game({ commanders, library, seed: config.seed, horizon: config.horizon, recorder });
+  const { seed, horizon } = config;
+  const game = new Game({ commanders, library, seed, horizon, recorder, effects });
 
   game.start(deps.playerAgent);
   while (!game.isOver()) {

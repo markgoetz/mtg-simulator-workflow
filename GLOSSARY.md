@@ -63,8 +63,20 @@ _Avoid_: Card record, card object
 The list of card data for every card, stored on disk as a download of Scryfall's Oracle bulk file and refreshed on demand. Decklist names are resolved against it; a name it lacks is an unsupported card.
 _Avoid_: Card database, card DB, card source
 
+**Effect schema**:
+The fixed structure a card's effect is described in so the rules engine can execute it: what happens when the card resolves (draw, search the library for a land, put a land onto the battlefield), the mana a permanent adds when tapped, whether it enters tapped, and its opponent-facing parts. Extending it is how a new kind of card becomes supported (ADR 0001).
+_Avoid_: Effect format, effect DSL
+
+**Effect translation**:
+One card's oracle text expressed in the effect schema, or a statement that it does not fit, with why. It is validated against the schema before the rules engine sees it.
+_Avoid_: Parsed effect, effect JSON
+
+**Effect translator**:
+What produces effect translations: an LLM in production, recorded translations in tests. It is injected into a batch.
+_Avoid_: Effect parser, card parser
+
 **Unsupported card**:
-A card the rules engine cannot play correctly, reported with a reason: the effect does not fit the effect schema, its translation failed validation, or it could not be found in the card cache. It is flagged in results rather than guessed at. A name missing from the card cache is also called an **Unknown card** in Decklist validation errors.
+A card the rules engine cannot play correctly, reported with a reason: the effect does not fit the effect schema, its translation failed validation, or it could not be found in the card cache. It is flagged in results rather than guessed at, and the rules engine refuses to cast or play it. A name missing from the card cache is also called an **Unknown card** in Decklist validation errors.
 _Avoid_: Broken card
 
 **Opponent-facing card**:

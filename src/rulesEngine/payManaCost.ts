@@ -12,9 +12,9 @@ export interface ManaPayment<T> {
 }
 
 /**
- * Pays a cost by tapping sources, each giving one mana. Coloured symbols are matched to distinct sources
- * (trying the least flexible sources first), then any remaining sources pay the generic part.
- * Returns undefined when the cost cannot be paid.
+ * Pays a cost by tapping sources, each giving one mana; a permanent that adds several mana is listed once per mana.
+ * Coloured symbols are matched to distinct sources (trying the least flexible sources first), then the remaining
+ * sources pay the generic part. Returns undefined when the cost cannot be paid.
  */
 export default function payManaCost<T>(cost: ManaCost, sources: ManaSource<T>[]): ManaPayment<T>[] | undefined {
   if (sources.length < cost.coloured.length + cost.generic) return undefined;
@@ -34,15 +34,50 @@ export default function payManaCost<T>(cost: ManaCost, sources: ManaSource<T>[])
 
   const coloured = assign(0, new Map());
   if (!coloured) return undefined;
-  const payments: ManaPayment<T>[] = [];
-  let genericLeft = cost.generic;
-  for (const [index, { source, options }] of ordered.entries()) {
-    const mana = coloured.get(index);
-    if (mana !== undefined) payments.push({ source, mana });
-    else if (genericLeft > 0 && options.length > 0) {
-      genericLeft -= 1;
-      payments.push({ source, mana: options[0]! });
-    }
+  const payments: ManaPayment<T>[] = [...coloured].map(([index, mana]) => ({ source: ordered[index]!.source, mana }));
+  const generic = payGeneric({ ordered, coloured, generic: cost.generic });
+  return generic && [...payments, ...generic];
+}
+
+interface GenericRequest<T> {
+  ordered: ManaSource<T>[];
+  coloured: Map<number, string>;
+  generic: number;
+}
+
+/**
+ * Pays the generic part with the sources left, a whole permanent at a time so its mana is not wasted: first any
+ * permanent already tapped for a coloured symbol, then the one adding the most mana that does not overpay, then
+ * the one that overpays least. Ties go to the least flexible source.
+ */
+function payGeneric<T>({ ordered, coloured, generic }: GenericRequest<T>): ManaPayment<T>[] | undefined {
+  const tapped = new Set([...coloured.keys()].map((index) => ordered[index]!.source));
+  const groups = new Map<T, ManaSource<T>[]>();
+  for (const [index, source] of ordered.entries()) {
+    if (coloured.has(index) || source.options.length === 0) continue;
+    groups.set(source.source, [...(groups.get(source.source) ?? []), source]);
   }
-  return genericLeft === 0 ? payments : undefined;
+  const payments: ManaPayment<T>[] = [];
+  let left = generic;
+  while (left > 0) {
+    const group = pickGroup({ groups: [...groups.values()], tapped, left });
+    if (!group) return undefined;
+    groups.delete(group[0]!.source);
+    for (const { source, options } of group.slice(0, left)) payments.push({ source, mana: options[0]! });
+    left -= Math.min(left, group.length);
+  }
+  return payments;
+}
+
+function pickGroup<T>({ groups, tapped, left }: { groups: ManaSource<T>[][]; tapped: Set<T>; left: number }) {
+  const free = groups.find((group) => tapped.has(group[0]!.source));
+  if (free) return free;
+  let best: ManaSource<T>[] | undefined;
+  for (const group of groups) {
+    const fits = group.length <= left;
+    if (!best) best = group;
+    else if (fits && (best.length > left || group.length > best.length)) best = group;
+    else if (!fits && best.length > left && group.length < best.length) best = group;
+  }
+  return best;
 }

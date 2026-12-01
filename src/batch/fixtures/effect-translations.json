@@ -1,0 +1,77 @@
+{
+  "Sol Ring": {
+    "fits": true,
+    "description": { "onResolve": [], "tapForMana": ["C", "C"], "entersTapped": false, "opponentFacing": [] }
+  },
+  "Arcane Signet": {
+    "fits": true,
+    "description": {
+      "onResolve": [],
+      "tapForMana": ["commander-identity"],
+      "entersTapped": false,
+      "opponentFacing": []
+    }
+  },
+  "Birds of Paradise": {
+    "fits": true,
+    "description": { "onResolve": [], "tapForMana": ["any-color"], "entersTapped": false, "opponentFacing": [] }
+  },
+  "Cultivate": {
+    "fits": true,
+    "description": {
+      "onResolve": [
+        {
+          "type": "search-library",
+          "filter": "basic-land",
+          "put": [{ "zone": "battlefield", "tapped": true }, { "zone": "hand" }]
+        }
+      ],
+      "tapForMana": [],
+      "entersTapped": false,
+      "opponentFacing": []
+    }
+  },
+  "Divination": {
+    "fits": true,
+    "description": {
+      "onResolve": [{ "type": "draw", "count": 2 }],
+      "tapForMana": [],
+      "entersTapped": false,
+      "opponentFacing": []
+    }
+  },
+  "Growth Spiral": {
+    "fits": true,
+    "description": {
+      "onResolve": [
+        { "type": "draw", "count": 1 },
+        { "type": "put-onto-battlefield", "from": "hand", "filter": "land", "count": 1, "tapped": false }
+      ],
+      "tapForMana": [],
+      "entersTapped": false,
+      "opponentFacing": []
+    }
+  },
+  "Brainstorm": {
+    "fits": false,
+    "why": "puts two cards from the hand on top of the library"
+  },
+  "Rhystic Study": {
+    "fits": true,
+    "description": {
+      "onResolve": [],
+      "tapForMana": [],
+      "entersTapped": false,
+      "opponentFacing": ["Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."]
+    }
+  },
+  "Jötun Grunt": {
+    "fits": true,
+    "description": {
+      "onResolve": [{ "type": "cumulative-upkeep", "cost": "Put two cards from a single graveyard on the bottom" }],
+      "tapForMana": [],
+      "entersTapped": false,
+      "opponentFacing": []
+    }
+  }
+}

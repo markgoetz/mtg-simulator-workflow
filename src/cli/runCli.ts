@@ -4,6 +4,7 @@ import { runBatch } from "../batch/index.js";
 import { DEFAULT_CACHE_PATH, loadCardCache, resolveDecklist } from "../cardData/index.js";
 import { formatErrorsAsMarkdownTable, validateCommanderRules } from "../commanderRules/index.js";
 import { parseDecklist } from "../decklist/index.js";
+import { recordedTranslator } from "../effectSchema/index.js";
 import { commanderCastTurns } from "../findings/index.js";
 import { formatGameLog } from "../gameLog/index.js";
 import parseBatchOptions from "./parseBatchOptions.js";
@@ -47,7 +48,9 @@ export default function runCli(argv: string[]): string {
   if (errors.length > 0) {
     throw new Error(`The Decklist is not valid for Commander:\n\n${formatErrorsAsMarkdownTable(errors)}`);
   }
-  const { gameLogs } = runBatch({ decklist, config: batch, deps: { cardCache, playerAgent } });
+  // No effect translations yet (the LLM effect translator is #9), so every card is played without an effect.
+  const effectTranslator = recordedTranslator({});
+  const { gameLogs } = runBatch({ decklist, config: batch, deps: { cardCache, playerAgent, effectTranslator } });
   const log = gameLogs[0]!;
   const castTurns = commanderCastTurns(log).map(({ commander, turn }) =>
     turn === undefined ? `${commander}: not cast` : `${commander}: cast on turn ${turn}`,
