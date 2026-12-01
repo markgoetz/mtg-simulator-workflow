@@ -1,6 +1,6 @@
 /** An event before the recorder gives it a sequence number. */
 export type GameLogEventBody =
-  | { type: "setup"; turn: number; commanders: string[]; seed: number }
+  | { type: "setup"; turn: number; commanders: string[]; seed: number; gameNumber: number; horizon: number }
   | { type: "shuffle"; turn: number; library: string[] }
   | { type: "draw"; turn: number; card: string }
   | { type: "keep"; turn: number; mulligansTaken: number }

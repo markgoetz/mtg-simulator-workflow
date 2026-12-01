@@ -1,7 +1,8 @@
 import { randomInt } from "node:crypto";
-import { MAX_SEED, type BatchConfig } from "../batch/index.js";
+import { MAX_GAMES, MAX_SEED, type BatchConfig } from "../batch/index.js";
 
 export const DEFAULT_HORIZON = 6;
+export const DEFAULT_GAMES = 100;
 
 interface IntegerOption {
   option: string;
@@ -17,8 +18,8 @@ function parseInteger({ option, text, rule, min, max }: IntegerOption): number {
   return value;
 }
 
-/** Reads --seed and --horizon. A missing seed is chosen at random; the Game log records it. */
-export default function parseBatchOptions(options: { seed?: string; horizon?: string }): Omit<BatchConfig, "games"> {
+/** Reads --seed, --horizon and --games. A missing seed is chosen at random; the CLI prints it. */
+export default function parseBatchOptions(options: { seed?: string; horizon?: string; games?: string }): BatchConfig {
   return {
     seed:
       options.seed === undefined
@@ -39,6 +40,16 @@ export default function parseBatchOptions(options: { seed?: string; horizon?: st
             rule: "a positive integer",
             min: 1,
             max: Number.MAX_SAFE_INTEGER,
+          }),
+    games:
+      options.games === undefined
+        ? DEFAULT_GAMES
+        : parseInteger({
+            option: "games",
+            text: options.games,
+            rule: `an integer from 1 to ${MAX_GAMES}`,
+            min: 1,
+            max: MAX_GAMES,
           }),
   };
 }

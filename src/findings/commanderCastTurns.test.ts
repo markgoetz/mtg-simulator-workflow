@@ -14,7 +14,7 @@ const castFromCommandZone = (seq: number, turn: number, card: string): GameLogEv
 });
 
 const logOf = (commanders: string[], ...rest: GameLogEvent[]): GameLog => ({
-  events: [{ seq: 0, type: "setup", turn: 0, commanders, seed: 1 }, ...rest],
+  events: [{ seq: 0, type: "setup", turn: 0, commanders, seed: 1, gameNumber: 1, horizon: 6 }, ...rest],
 });
 
 describe("commanderCastTurns", () => {

@@ -24,35 +24,36 @@ flowchart LR
     agent[playerAgent] --> batch
     batch --> game[rulesEngine<br/>Game]
     game --> log[gameLog<br/>Game log]
-    log --> findings[findings<br/>planned]
-    findings --> report[/Markdown + JSON report/]
-    log --> out[/JSON lines on stdout<br/>today/]
+    log --> files[/One JSON-lines file per Game<br/>batches/&lt;decklist&gt;/seed-&lt;seed&gt;/]
+    log --> findings[findings<br/>createCommanderCastTurnTally]
+    findings --> out[/Batch summary and distribution<br/>table on stdout/]
+    findings -.-> report[/Markdown + JSON report<br/>planned/]
 ```
 
 1. **Parse.** `decklist/parseDecklist` turns a text export into a `Decklist`: one or two commanders and the remaining cards with quantities. It tolerates set and collector-number suffixes and reports malformed lines by line number.
 2. **Resolve.** `cardData/resolveDecklist` matches every name against the Card cache (Scryfall Oracle bulk data loaded by `loadCardCache`), handling split and double-faced cards, and returns `CardData` for each card plus a list of names it could not find.
 3. **Validate.** `commanderRules/validateCommanderRules` checks card count, unknown cards, color identity, singleton and Partner pairing, and returns every error at once. The CLI prints them as a Markdown table and stops.
-4. **Play.** `batch/runBatch` builds a `Game`, settles the opening hand with the Player agent, then runs the turn loop to the Horizon (see below).
-5. **Record.** Every shuffle, draw, Mulligan, decision and rules engine event goes through a `GameLogRecorder` into a sequence-numbered `GameLog`.
-6. **Report** _(planned, #7)_. `findings/` computes per-turn distributions from the Game logs and writes a Markdown report and a JSON file. Today the CLI prints the single Game log as JSON lines instead.
+4. **Play.** `batch/runBatch` plays the Batch: the number of Games in its configuration, each with a fresh Player agent and its own seed (the Batch seed plus the Game's number minus one, wrapping past `MAX_SEED`). `batch/playGame` builds each `Game`, settles the opening hand with the Player agent, then runs the turn loop to the Horizon (see below).
+5. **Record.** Every shuffle, draw, Mulligan, decision and rules engine event goes through a `GameLogRecorder` into a sequence-numbered `GameLog`. Its `setup` event names the commanders, the Game's seed, its `gameNumber` in the Batch and the Horizon, so a Game log describes itself. `runBatch` keeps no Game logs: it hands each one to `deps.onGameLog` as soon as its Game ends, before the next Game starts, so a Batch's memory does not grow with its number of Games and the logs of the Games before a failed one are kept. In the CLI, a writer from `gameLog/createGameLogWriter` saves each to its own JSON-lines file (`game-001.jsonl`, …). The writer prepares its directory when it is created, so an unusable directory is refused before any Game is played.
+6. **Report.** `findings/createCommanderCastTurnTally` counts, one Game log at a time and from the Game logs alone, the Games in which each commander was first cast on each turn up to the Horizon, and the CLI prints it as a Markdown table after a summary of the Batch. The full Markdown and JSON report is _(planned, #7)_.
 
 ## Modules
 
 Each folder in `src/` is one glossary concept with an `index.ts` barrel as its only public surface (ADR 0002).
 
-| Folder                              | Responsibility                                                                                                                                                    | Public surface                                                                 |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `cli/`                              | Parse arguments, read the file, call the domain folders, return the text to print. No domain logic.                                                               | `runCli`                                                                       |
-| `batch/`                            | Validate the Batch configuration, resolve the Decklist into a library, and drive Games: the turn loop between the rules engine and the Player agent.              | `runBatch`, `BatchConfig`, `BatchDeps`, `BatchResult`                          |
-| `rulesEngine/`                      | The `Game`: zones, seeded shuffle, opening hand and London mulligan, land drops, mana payment, tapping, summoning sickness, turn structure. Builds the Game view. | `Game`, `GameOptions`, `OpeningHandChooser`                                    |
-| `playerAgent/`                      | The `PlayerAgent` interface and its implementations: `heuristicAgent`, the CLI's agent, and `scriptedAgent` for tests.                                            | `PlayerAgent`, `Action`, `MulliganDecision`, `heuristicAgent`, `scriptedAgent` |
-| `gameView/`                         | The read-only `GameView` type: what a Player agent may see at a decision, including the cards it can cast now.                                                    | `GameView`, `CastableView`, `CommanderView`, `PermanentView`                   |
-| `gameLog/`                          | The `GameLogEvent` union, the recorder, and JSON-lines formatting.                                                                                                | `GameLog`, `GameLogEvent`, `createGameLogRecorder`, `formatGameLog`            |
-| `commanderRules/`                   | Deck-construction checks for Commander, each returning `CommanderRuleError`s.                                                                                     | `validateCommanderRules`, `formatErrorsAsMarkdownTable`                        |
-| `cardData/`                         | Load, download and query the Card cache; resolve Decklist names; oracle-text helpers.                                                                             | `loadCardCache`, `downloadCardCache`, `resolveDecklist`, `CardData`, helpers   |
-| `decklist/`                         | Parse a text export into a `Decklist`.                                                                                                                            | `parseDecklist`, `Decklist`                                                    |
-| `effectSchema/` _(planned, #8, #9)_ | The effect schema, its validator and the injectable effect translator. Validated translations live in `data/effects/`, one JSON file per card.                    | —                                                                              |
-| `findings/` _(planned, #7, #10)_    | Findings, coverage and the report writers. Reads Game logs only.                                                                                                  | —                                                                              |
+| Folder                              | Responsibility                                                                                                                                                                                          | Public surface                                                                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `cli/`                              | Parse arguments, read the file, call the domain folders, choose the Game log directory, return the text to print. No domain logic.                                                                      | `runCli`                                                                                                                     |
+| `batch/`                            | Validate the Batch configuration, resolve the Decklist into a library, and play the Games, each with its own seed: the turn loop between the rules engine and the Player agent.                         | `runBatch`, `BatchConfig`, `BatchDeps`, `BatchResult`, `MAX_GAMES`, `MAX_SEED`                                               |
+| `rulesEngine/`                      | The `Game`: zones, seeded shuffle, opening hand and London mulligan, land drops, mana payment, tapping, summoning sickness, turn structure. Builds the Game view.                                       | `Game`, `GameOptions`, `OpeningHandChooser`                                                                                  |
+| `playerAgent/`                      | The `PlayerAgent` interface and its implementations: `heuristicAgent`, the CLI's agent, and `scriptedAgent` for tests.                                                                                  | `PlayerAgent`, `Action`, `MulliganDecision`, `heuristicAgent`, `scriptedAgent`                                               |
+| `gameView/`                         | The read-only `GameView` type: what a Player agent may see at a decision, including the cards it can cast now.                                                                                          | `GameView`, `CastableView`, `CommanderView`, `PermanentView`                                                                 |
+| `gameLog/`                          | The `GameLogEvent` union, the recorder, JSON-lines formatting, and a writer that saves each Game log to its own file as it is handed over.                                                              | `GameLog`, `GameLogEvent`, `createGameLogRecorder`, `formatGameLog`, `createGameLogWriter`                                   |
+| `commanderRules/`                   | Deck-construction checks for Commander, each returning `CommanderRuleError`s.                                                                                                                           | `validateCommanderRules`, `formatErrorsAsMarkdownTable`                                                                      |
+| `cardData/`                         | Load, download and query the Card cache; resolve Decklist names; oracle-text helpers.                                                                                                                   | `loadCardCache`, `downloadCardCache`, `resolveDecklist`, `CardData`, helpers                                                 |
+| `decklist/`                         | Parse a text export into a `Decklist`.                                                                                                                                                                  | `parseDecklist`, `Decklist`                                                                                                  |
+| `effectSchema/` _(planned, #8, #9)_ | The effect schema, its validator and the injectable effect translator. Validated translations live in `data/effects/`, one JSON file per card.                                                          | —                                                                                                                            |
+| `findings/`                         | Findings computed from Game logs only: today the commander cast turns, tallied one Game log at a time into their distribution across a Batch. Coverage and the report writers are _(planned, #7, #10)_. | `commanderCastTurns`, `createCommanderCastTurnTally`, `commanderCastTurnDistribution`, `formatCommanderCastTurnDistribution` |
 
 Entry points sit outside the folders and hold no logic: `src/main.ts` (the `npm run decklist` CLI) and `scripts/refreshCards.ts` (`npm run cards:refresh`, which downloads the Card cache into the gitignored `data/cards/`).
 
@@ -83,12 +84,13 @@ flowchart LR
         gameLog
     end
     subgraph report["Report"]
-        findings["findings (planned)"]
+        findings
     end
 
     cli ~~~ decklist
     cli --> commanderRules
     cli --> batch
+    cli --> findings
     commanderRules --> cardData
     gameView ---> cardData
     cardData ---> decklist
@@ -98,27 +100,27 @@ flowchart LR
     playerAgent --> gameView
     rulesEngine -.-> effectSchema
     rulesEngine --> gameLog
-    batch -.-> findings
-    findings -.-> gameLog
+    findings --> gameLog
 ```
 
 Dotted edges and boxes are planned. Most folders also use the `CardData` and `Decklist` types; those edges are left out of the diagram and listed in the table.
 
-| Folder           | Imports today                                                               |
-| ---------------- | --------------------------------------------------------------------------- |
-| `cli`            | `batch`, `commanderRules`, `playerAgent`, `gameLog`, `cardData`, `decklist` |
-| `batch`          | `rulesEngine`, `playerAgent`, `gameLog`, `cardData`, `decklist`             |
-| `commanderRules` | `cardData`, `decklist`                                                      |
-| `rulesEngine`    | `gameView`, `gameLog`, `cardData`                                           |
-| `playerAgent`    | `gameView`, `cardData`                                                      |
-| `gameView`       | `cardData`                                                                  |
-| `gameLog`        | —                                                                           |
-| `cardData`       | `decklist`                                                                  |
-| `decklist`       | —                                                                           |
+| Folder           | Imports today                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| `cli`            | `batch`, `commanderRules`, `findings`, `playerAgent`, `gameLog`, `cardData`, `decklist` |
+| `batch`          | `rulesEngine`, `playerAgent`, `gameLog`, `cardData`, `decklist`                         |
+| `commanderRules` | `cardData`, `decklist`                                                                  |
+| `rulesEngine`    | `gameView`, `gameLog`, `cardData`                                                       |
+| `playerAgent`    | `gameView`, `cardData`                                                                  |
+| `findings`       | `gameLog`                                                                               |
+| `gameView`       | `cardData`                                                                              |
+| `gameLog`        | —                                                                                       |
+| `cardData`       | `decklist`                                                                              |
+| `decklist`       | —                                                                                       |
 
 The rules that matter, all enforced by `npm run check:deps` (`.dependency-cruiser.cjs`):
 
-- **One way only.** Nothing imports `cli`; only `cli` imports `batch`.
+- **One way only.** Nothing imports `cli`; only `cli` imports `batch`. `cli` hands the Game logs `runBatch` returns to `findings`, which reads nothing else.
 - **The rules engine and the Player agent never import each other.** They meet only in `batch`, and the Player agent sees the Game only through `GameView`. This is what lets an LLM agent, a heuristic agent and a scripted agent be swapped without touching the engine.
 - **`gameView` and `gameLog` are leaves** below the engine, the agent and the batch.
 - **Barrels only.** A folder is imported through its `index.ts`, never a deep path.
@@ -129,12 +131,12 @@ The rules that matter, all enforced by `npm run check:deps` (`.dependency-cruise
 
 ```mermaid
 sequenceDiagram
-    participant B as batch (runBatch)
+    participant B as batch (playGame)
     participant G as rulesEngine (Game)
     participant A as Player agent
     participant R as GameLogRecorder
 
-    B->>G: new Game({commanders, library, seed, horizon, recorder})
+    B->>G: new Game({commanders, library, seed, gameNumber, horizon, recorder})
     B->>G: start(agent)
     G->>R: setup, shuffle
     loop until keep
@@ -153,20 +155,21 @@ sequenceDiagram
         end
         B->>G: pass(), endTurn()
     end
-    B-->>B: recorder.log() → GameLog
+    B-->>B: recorder.log() → GameLog, handed to deps.onGameLog
 ```
 
 Notes on the design:
 
 - **The Game is a state machine with a narrow command API** (`playLand`, `cast`, `attack`, `activate`, `pass`). Each command either changes state and records an event or records an `illegal-action` with a human-readable reason. It never throws for a bad choice, so a weak Player agent produces a readable log instead of a crash.
-- **`batch` owns the loop, `Game` owns the rules.** The `perform` table in `runBatch.ts` maps every non-pass `Action` to a `Game` command; it is typed so that adding an `Action` variant fails to compile until it is wired up.
-- **Determinism.** `createRandom(seed)` seeds a 32-bit generator used for the shuffle and Mulligan reshuffles. Seeds range over `0..MAX_SEED`; the CLI picks one when none is given and the `setup` event records it.
+- **`batch` owns the loop, `Game` owns the rules.** The `perform` table in `playGame.ts` maps every non-pass `Action` to a `Game` command; it is typed so that adding an `Action` variant fails to compile until it is wired up.
+- **Determinism.** `createRandom(seed)` seeds a 32-bit generator used for the shuffle and Mulligan reshuffles. Seeds range over `0..MAX_SEED`. Game _n_ of a Batch is seeded with the Batch seed plus _n_ − 1, so any Game can be replayed alone with its own seed and one Game. The CLI picks a Batch seed when none is given and prints it; each `setup` event records its Game's seed.
+- **Errors name the Game.** An error while playing a Game is rethrown as `Game n of N (seed s) failed: …`, with the original as its cause.
 - **Mana.** `parseManaCost` parses a cost; `landMana` lists what each untapped land can produce (colorless or commander-identity-restricted for "any color" lands); `payManaCost` finds an assignment of lands to symbols. Only lands produce mana today.
 - **Card effects are not resolved yet.** A cast permanent goes to the battlefield and anything else to the graveyard, with no effect. Effects arrive through the effect schema _(planned, #8)_.
 
 ## Seams and test strategy
 
-The main test seam is `runBatch({ decklist, config, deps })`. A fixture Card cache, a seeded shuffle and a `scriptedAgent` make every Game log exactly predictable, so most behaviour (parsing, resolution, mulligans, mana, the Horizon) is tested by asserting on Game log events rather than on engine internals.
+The main test seam is `runBatch({ decklist, config, deps })`, where `config` holds the seed, the Horizon and the number of Games, and `deps` the Card cache, `createPlayerAgent`, which makes a fresh Player agent for each Game, and `onGameLog`, which receives each Game log as its Game ends (tests collect them in an array). A fixture Card cache, a seeded shuffle and a `scriptedAgent` make every Game log exactly predictable, so most behaviour (parsing, resolution, mulligans, mana, the Horizon) is tested by asserting on Game log events rather than on engine internals.
 
 Injected dependencies:
 
@@ -178,24 +181,24 @@ Injected dependencies:
 | LLM client _(planned)_        | Anthropic API, key from `ANTHROPIC_API_KEY` | fake client with known token counts                 |
 | Scryfall API                  | `downloadCardCache`, via `cards:refresh`    | never called; fixture Card cache                    |
 
-Cross-folder CLI tests in `test/` run the real process against fixture Decklists.
+Cross-folder CLI tests in `test/` run the real process against fixture Decklists, each in a fresh temporary working directory so the default Game log directory never lands in the repo.
 
 **Live LLM and Scryfall API tests are out of scope.** No test calls a live LLM or the Scryfall API, and there will be no opt-in, environment-gated or manual live test suite either. The code that talks to these services (the LLM client and `downloadCardCache`) stays a thin adapter behind an injected interface. Everything above it is tested with fakes and fixtures, and the adapters themselves are checked by running the tool, not by a test.
 
 ## Data on disk
 
-| Path                        | Contents                                       | In git |
-| --------------------------- | ---------------------------------------------- | ------ |
-| `data/cards/`               | Scryfall Oracle bulk download (the Card cache) | no     |
-| `data/effects/` _(planned)_ | One validated effect translation per card      | yes    |
-| `decks/`                    | The user's own Decklists                       | no     |
+| Path                              | Contents                                                                                                                                                                                                                                                          | In git |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `data/cards/`                     | Scryfall Oracle bulk download (the Card cache)                                                                                                                                                                                                                    | no     |
+| `data/effects/` _(planned)_       | One validated effect translation per card                                                                                                                                                                                                                         | yes    |
+| `decks/`                          | The user's own Decklists                                                                                                                                                                                                                                          | no     |
+| `batches/<decklist>/seed-<seed>/` | One Game log per Game (`game-001.jsonl`, …), written by the CLI when `--logs` is not given, in a folder named after the Decklist file. Playing the same Decklist file and seed again empties it first; a `--logs` directory that is not empty is refused instead. | no     |
 
 ## Where the planned work fits
 
 | Issue                              | Lands in                      | Effect on the architecture                                                         |
 | ---------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
 | #25 Commander and commander tax    | `rulesEngine`                 | Casting from the command zone; a new `Action` or `cast` source.                    |
-| #6 Batch with seeds and Horizon    | `batch`, `cli`                | `runBatch` plays many Games, deriving one seed per Game from the Batch seed.       |
 | #8 Execute structured card effects | `effectSchema`, `rulesEngine` | The engine executes validated effect descriptions; unsupported cards get a reason. |
 | #9 LLM effect translator           | `effectSchema`                | Injectable translator plus the `data/effects/` cache.                              |
 | #7 Findings and reports            | `findings`                    | Distributions from Game logs; Markdown and JSON reports.                           |
@@ -208,4 +211,4 @@ Cross-folder CLI tests in `test/` run the real process against fixture Decklists
 
 - **`commanderRules/` is not in the dependency direction in `docs/development-standards.md`.** It sits beside `batch` under `cli` and uses `cardData` and `decklist`. The standards' folder list and dependency rule should name it.
 - **"Run" versus "Batch".** The spec (#1) and some issues say "Run"; `GLOSSARY.md` uses Batch and lists Run under _Avoid_. Code and new docs use Batch.
-- **Where Game logs go for a large Batch.** Today they are returned in memory and printed. With hundreds of Games and an LLM agent, they will probably need to be written to disk as they complete, both for memory and so that a Batch stopped by the cost cap keeps its logs.
+- **A Batch stopped partway.** Each Game log is written as its Game ends, so when a Game fails the CLI reports where the logs of the Games before it are, and the cost cap (#13) can stop a Batch between Games without losing its logs. How a partial Batch is marked in its report is still to be decided with #13.
