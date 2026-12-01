@@ -7,6 +7,8 @@ import type { GameLog } from "../gameLog/index.js";
 import type { GameView } from "../gameView/index.js";
 import { heuristicAgent, scriptedAgent, type Action, type PlayerAgent } from "../playerAgent/index.js";
 import runBatch from "./runBatch.js";
+import { MAX_ACTIONS_PER_TURN } from "./playGame.js";
+import { MAX_GAMES, MAX_SEED } from "./validateBatchConfig.js";
 
 const cardCache = loadCardCache(
   fileURLToPath(new URL("../cardData/fixtures/oracle-cards-sample.jsonl", import.meta.url)),
@@ -39,11 +41,11 @@ function shuffleOf(log: GameLog): string[] {
   return shuffle.library;
 }
 
-function playGame(config: { seed?: number; horizon?: number } = {}) {
+function playGame(config: { seed?: number; horizon?: number; games?: number } = {}) {
   const { gameLogs } = runBatch({
     decklist,
-    config: { seed: 1, horizon: 6, ...config },
-    deps: { cardCache, playerAgent: scriptedAgent() },
+    config: { seed: 1, horizon: 6, games: 1, ...config },
+    deps: { cardCache, createPlayerAgent: () => scriptedAgent() },
   });
   return gameLogs[0]!;
 }
@@ -136,7 +138,11 @@ describe("runBatch", () => {
       },
     };
 
-    runBatch({ decklist, config: { seed: 1, horizon: 3 }, deps: { cardCache, playerAgent } });
+    runBatch({
+      decklist,
+      config: { seed: 1, horizon: 3, games: 1 },
+      deps: { cardCache, createPlayerAgent: () => playerAgent },
+    });
 
     expect(views.map((v) => [v.turn, v.horizon, v.hand.length, v.commandZone.length, v.librarySize])).toEqual([
       [1, 3, 8, 1, 7],
@@ -149,8 +155,8 @@ describe("runBatch", () => {
     function playWithMulligans(mulligans: number) {
       const { gameLogs } = runBatch({
         decklist,
-        config: { seed: 1, horizon: 2 },
-        deps: { cardCache, playerAgent: scriptedAgent([], { mulligans }) },
+        config: { seed: 1, horizon: 2, games: 1 },
+        deps: { cardCache, createPlayerAgent: () => scriptedAgent([], { mulligans }) },
       });
       return gameLogs[0]!;
     }
@@ -213,7 +219,11 @@ describe("runBatch", () => {
         },
       };
 
-      runBatch({ decklist, config: { seed: 1, horizon: 1 }, deps: { cardCache, playerAgent } });
+      runBatch({
+        decklist,
+        config: { seed: 1, horizon: 1, games: 1 },
+        deps: { cardCache, createPlayerAgent: () => playerAgent },
+      });
 
       // 7 drawn, 2 bottomed, then the turn 1 draw.
       expect(views[0]).toMatchObject({ turn: 1, librarySize: 15 - 6 });
@@ -234,7 +244,11 @@ describe("runBatch", () => {
         },
       };
 
-      runBatch({ decklist, config: { seed: 1, horizon: 1 }, deps: { cardCache, playerAgent } });
+      runBatch({
+        decklist,
+        config: { seed: 1, horizon: 1, games: 1 },
+        deps: { cardCache, createPlayerAgent: () => playerAgent },
+      });
 
       expect(seen).toEqual([0, 1, 2]);
     });
@@ -251,8 +265,8 @@ describe("runBatch turn rules", () => {
   function play(seed: number, horizon: number, actions: Action[]) {
     const { gameLogs } = runBatch({
       decklist: rulesDecklist,
-      config: { seed, horizon },
-      deps: { cardCache, playerAgent: scriptedAgent(actions) },
+      config: { seed, horizon, games: 1 },
+      deps: { cardCache, createPlayerAgent: () => scriptedAgent(actions) },
     });
     const bookkeeping = ["setup", "shuffle", "draw", "keep", "turn-start", "turn-end", "decision", "pass"];
     return gameLogs[0]!.events.filter((e) => !bookkeeping.includes(e.type));
@@ -393,8 +407,8 @@ describe("runBatch turn rules", () => {
   it("logs each Player agent decision before the rules engine events it causes", () => {
     const { gameLogs } = runBatch({
       decklist: rulesDecklist,
-      config: { seed: 14, horizon: 1 },
-      deps: { cardCache, playerAgent: scriptedAgent([{ type: "play-land", card: "Forest" }]) },
+      config: { seed: 14, horizon: 1, games: 1 },
+      deps: { cardCache, createPlayerAgent: () => scriptedAgent([{ type: "play-land", card: "Forest" }]) },
     });
 
     const turn = gameLogs[0]!.events.filter((e) => e.turn === 1).map((e) => e.type);
@@ -419,7 +433,11 @@ describe("runBatch turn rules", () => {
       },
     };
 
-    runBatch({ decklist: rulesDecklist, config: { seed: 14, horizon: 2 }, deps: { cardCache, playerAgent } });
+    runBatch({
+      decklist: rulesDecklist,
+      config: { seed: 14, horizon: 2, games: 1 },
+      deps: { cardCache, createPlayerAgent: () => playerAgent },
+    });
 
     const seen = views.map((v) => [v.landPlayed, v.battlefield.map((p) => [p.card.name, p.tapped, p.summoningSick])]);
     expect(seen).toEqual([
@@ -464,8 +482,8 @@ describe("runBatch commanders", () => {
     };
     const { gameLogs } = runBatch({
       decklist: commanderDecklist,
-      config: { seed, horizon },
-      deps: { cardCache, playerAgent },
+      config: { seed, horizon, games: 1 },
+      deps: { cardCache, createPlayerAgent: () => playerAgent },
     });
     return { log: gameLogs[0]!, views };
   }
@@ -531,8 +549,8 @@ describe("runBatch commanders", () => {
 
     const { gameLogs } = runBatch({
       decklist: partners,
-      config: { seed: 1, horizon: 1 },
-      deps: { cardCache, playerAgent },
+      config: { seed: 1, horizon: 1, games: 1 },
+      deps: { cardCache, createPlayerAgent: () => playerAgent },
     });
 
     expect(gameLogs[0]!.events[0]).toMatchObject({ commanders: ["Thrasios, Triton Hero", "Tymna the Weaver"] });
@@ -553,8 +571,8 @@ describe("runBatch with the heuristic Player agent", () => {
     );
     const { gameLogs } = runBatch({
       decklist,
-      config: { seed: 2, horizon: 6 },
-      deps: { cardCache, playerAgent: heuristicAgent() },
+      config: { seed: 2, horizon: 6, games: 1 },
+      deps: { cardCache, createPlayerAgent: () => heuristicAgent() },
     });
     const events = gameLogs[0]!.events;
 
@@ -576,5 +594,65 @@ describe("runBatch with the heuristic Player agent", () => {
       [5, "cast", "Arcane Signet"],
       [6, "play-land", "Forest"],
     ]);
+  });
+});
+
+describe("runBatch with several Games", () => {
+  const setupSeeds = (gameLogs: GameLog[]) =>
+    gameLogs.map((log) => {
+      const setup = log.events[0];
+      if (setup?.type !== "setup") throw new Error("no setup event in the Game log");
+      return setup.seed;
+    });
+
+  function playBatch(config: { seed: number; games: number }, createPlayerAgent = () => scriptedAgent()) {
+    return runBatch({ decklist, config: { horizon: 2, ...config }, deps: { cardCache, createPlayerAgent } });
+  }
+
+  it("plays the configured number of Games, each seeded one higher than the last from the Batch seed", () => {
+    const { seed, gameLogs } = playBatch({ seed: 5, games: 3 });
+
+    expect(seed).toBe(5);
+    expect(setupSeeds(gameLogs)).toEqual([5, 6, 7]);
+  });
+
+  it("wraps a Game seed past the largest seed back to 0", () => {
+    expect(setupSeeds(playBatch({ seed: MAX_SEED - 1, games: 3 }).gameLogs)).toEqual([MAX_SEED - 1, MAX_SEED, 0]);
+  });
+
+  it("plays each Game exactly as a one-Game Batch with that Game's seed would", () => {
+    const { gameLogs } = playBatch({ seed: 5, games: 3 });
+    const replay = playBatch({ seed: 7, games: 1 }).gameLogs[0]!;
+
+    expect(gameLogs[2]).toEqual(replay);
+  });
+
+  it("produces the same Game logs for the same Decklist and Batch seed", () => {
+    expect(playBatch({ seed: 9, games: 4 })).toEqual(playBatch({ seed: 9, games: 4 }));
+  });
+
+  it("gives every Game a fresh Player agent, so a script replays from its start in each Game", () => {
+    const { gameLogs } = playBatch({ seed: 1, games: 3 }, () => scriptedAgent([{ type: "play-land", card: "Forest" }]));
+
+    expect(gameLogs.map((log) => log.events.filter((e) => e.type === "decision"))).toEqual(
+      [0, 1, 2].map(() => [expect.objectContaining({ turn: 1, action: { type: "play-land", card: "Forest" } })]),
+    );
+  });
+
+  it.each([0, -1, 1.5, Number.NaN, MAX_GAMES + 1])("rejects the invalid number of Games %s", (games) => {
+    expect(() => playBatch({ seed: 1, games })).toThrow(
+      `games must be an integer from 1 to ${MAX_GAMES}, got ${games}`,
+    );
+  });
+
+  it("names the Game and its seed when a Game fails, so it can be replayed on its own", () => {
+    const neverPasses = (): PlayerAgent => ({
+      ...scriptedAgent(),
+      chooseAction: () => ({ type: "attack", card: "Forest" }),
+    });
+
+    expect(() => playBatch({ seed: 5, games: 3 }, neverPasses)).toThrow(
+      `Game 1 of 3 (seed 5) failed: The Player agent took ${MAX_ACTIONS_PER_TURN} actions on turn 1 without passing`,
+    );
   });
 });

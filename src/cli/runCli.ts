@@ -26,7 +26,7 @@ export default function runCli(argv: string[]): string {
   });
   const [path] = positionals;
   const batch = parseBatchOptions(values);
-  const playerAgent = parsePlayerAgentOption(values.agent);
+  const createPlayerAgent = parsePlayerAgentOption(values.agent);
   if (!path)
     throw new Error(
       "Usage: decklist <decklist-file> [--commander <name>]... [--cards <card-cache-file>] [--seed <n>] [--horizon <n>] [--agent heuristic|scripted]",
@@ -47,7 +47,12 @@ export default function runCli(argv: string[]): string {
   if (errors.length > 0) {
     throw new Error(`The Decklist is not valid for Commander:\n\n${formatErrorsAsMarkdownTable(errors)}`);
   }
-  const { gameLogs } = runBatch({ decklist, config: batch, deps: { cardCache, playerAgent } });
+  const { gameLogs } = runBatch({
+    decklist,
+    // One Game until --games arrives (#6, step 4).
+    config: { ...batch, games: 1 },
+    deps: { cardCache, createPlayerAgent },
+  });
   const log = gameLogs[0]!;
   const castTurns = commanderCastTurns(log).map(({ commander, turn }) =>
     turn === undefined ? `${commander}: not cast` : `${commander}: cast on turn ${turn}`,
