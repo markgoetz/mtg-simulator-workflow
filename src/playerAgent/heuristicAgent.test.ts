@@ -69,6 +69,13 @@ describe("heuristicAgent", () => {
       expect(agent.chooseBottom(view({ hand: tied }), 1)).toEqual([kodamasReach]);
     });
 
+    it("counts a hybrid symbol such as {2/W} at its largest part when ranking cost", () => {
+      const procession = card("Spectral Procession", "Sorcery", "{2/W}{2/W}{2/W}");
+      const vegetation = card("Explosive Vegetation", "Sorcery", "{3}{G}");
+      // Mana value 6 against 4; counting {2/W} as 1 would make it 3 and bottom Explosive Vegetation instead.
+      expect(agent.chooseBottom(view({ hand: [forest, forest, procession, vegetation] }), 1)).toEqual([procession]);
+    });
+
     it("bottoms lands when only lands are left", () => {
       expect(agent.chooseBottom(view({ hand: [forest, island] }), 1)).toEqual([island]);
     });
@@ -77,15 +84,15 @@ describe("heuristicAgent", () => {
   describe("chooseAction", () => {
     it("plays the first land in hand before casting anything", () => {
       const action = agent.chooseAction(
-        view({ hand: [solRing, island, forest], castable: [{ card: solRing, manaValue: 1 }] }),
+        view({ hand: [solRing, island, forest], castable: [{ card: solRing, manaToPay: 1 }] }),
       );
       expect(action).toEqual({ type: "play-land", card: "Island" });
     });
 
     it("casts the commander first once the land drop is used", () => {
       const castable = [
-        { card: cultivate, manaValue: 3 },
-        { card: marwyn, manaValue: 3 },
+        { card: cultivate, manaToPay: 3 },
+        { card: marwyn, manaToPay: 3 },
       ];
       expect(agent.chooseAction(view({ landPlayed: true, castable }))).toEqual({
         type: "cast",
@@ -95,15 +102,15 @@ describe("heuristicAgent", () => {
 
     it("otherwise casts the castable card that takes the most mana, the first one on a tie", () => {
       const castable = [
-        { card: solRing, manaValue: 1 },
-        { card: signet, manaValue: 2 },
-        { card: card("Mind Stone", "Artifact", "{2}"), manaValue: 2 },
+        { card: solRing, manaToPay: 1 },
+        { card: signet, manaToPay: 2 },
+        { card: card("Mind Stone", "Artifact", "{2}"), manaToPay: 2 },
       ];
       expect(agent.chooseAction(view({ landPlayed: true, castable }))).toEqual({ type: "cast", card: "Arcane Signet" });
     });
 
     it("casts when it has no land to play", () => {
-      expect(agent.chooseAction(view({ hand: [solRing], castable: [{ card: solRing, manaValue: 1 }] }))).toEqual({
+      expect(agent.chooseAction(view({ hand: [solRing], castable: [{ card: solRing, manaToPay: 1 }] }))).toEqual({
         type: "cast",
         card: "Sol Ring",
       });

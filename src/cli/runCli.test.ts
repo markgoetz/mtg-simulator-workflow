@@ -63,3 +63,27 @@ describe("runCli decklist file location", () => {
     expect(shuffle?.library).toContain("Tymna the Weaver");
   });
 });
+
+describe("runCli --agent", () => {
+  // Every hand is seven Forests, so the heuristic Player agent has the three Forests for Marwyn's {2}{G} on turn 3.
+  function playMarwyn(...options: string[]): string[] {
+    const path = join(mkdtempSync(join(tmpdir(), "runCli-")), "marwyn.txt");
+    writeFileSync(path, ["1 Marwyn, the Nurturer", "99 Forest"].join("\n"));
+    return castTurns(
+      runCli([path, "--commander", "Marwyn, the Nurturer", "--cards", CARDS, "--seed", "1", ...options]),
+    );
+  }
+
+  it("plays with the heuristic Player agent by default", () => {
+    expect(playMarwyn()).toEqual(["Marwyn, the Nurturer: cast on turn 3"]);
+    expect(playMarwyn("--agent", "heuristic")).toEqual(["Marwyn, the Nurturer: cast on turn 3"]);
+  });
+
+  it("plays with the scripted Player agent, which passes every turn, when asked", () => {
+    expect(playMarwyn("--agent", "scripted")).toEqual(["Marwyn, the Nurturer: not cast"]);
+  });
+
+  it.each(["llm", "", "toString"])("rejects the agent %j, naming the option and the choices", (agent) => {
+    expect(() => playMarwyn(`--agent=${agent}`)).toThrow(`--agent must be one of heuristic, scripted, got "${agent}"`);
+  });
+});

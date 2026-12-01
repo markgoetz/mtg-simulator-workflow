@@ -497,7 +497,7 @@ describe("runBatch commanders", () => {
   // Seed 2: the opening hand is five Forests, Cultivate and Sol Ring; then draws Forest, Æther Vial and Arcane Signet.
   it("shows the Player agent what untapped lands can pay for now, from hand and the command zone", () => {
     const { views } = play(2, 3, [FOREST, PASS, FOREST, PASS, FOREST, PASS]);
-    const castable = (view: GameView) => view.castable.map((c) => [c.card.name, c.manaValue]);
+    const castable = (view: GameView) => view.castable.map((c) => [c.card.name, c.manaToPay]);
 
     expect(castable(views[0]!)).toEqual([]);
     expect(castable(views[1]!)).toEqual([["Sol Ring", 1]]);

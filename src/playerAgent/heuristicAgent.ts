@@ -1,6 +1,7 @@
 import type { CardData } from "../cardData/index.js";
 import type { GameView } from "../gameView/index.js";
 import type Action from "./Action.js";
+import isLand from "./isLand.js";
 import type PlayerAgent from "./PlayerAgent.js";
 
 /** An opening hand with this many lands or more is kept... */
@@ -12,15 +13,19 @@ export const MAX_MULLIGANS = 2;
 /** When bottoming, lands go first while the hand holds more than this many. */
 const BOTTOM_LANDS_ABOVE = 3;
 
-const isLand = (card: CardData): boolean =>
-  (card.faces[0]?.typeLine ?? card.typeLine).split("—")[0]!.split(/\s+/).includes("Land");
-
-/** The mana symbols in a card's front-face cost, X counting as 0; used only to rank cards to bottom. */
+/**
+ * The mana value of a card's front-face cost, used only to rank cards to bottom: X counts as 0, a number as itself,
+ * a hybrid symbol as its largest part ({2/W} is 2) and any other symbol as 1.
+ */
 function printedManaValue(card: CardData): number {
   const cost = card.faces[0]?.manaCost ?? card.manaCost;
   return [...cost.matchAll(/\{([^}]*)\}/g)].reduce((sum, [, symbol]) => {
     if (symbol === "X") return sum;
-    return sum + (/^\d+$/.test(symbol!) ? Number(symbol) : 1);
+    const numbers = symbol!
+      .split("/")
+      .filter((part) => /^\d+$/.test(part))
+      .map(Number);
+    return sum + (numbers.length > 0 ? Math.max(...numbers) : 1);
   }, 0);
 }
 
@@ -56,7 +61,7 @@ function chooseAction(view: GameView): Action {
   if (commander) return { type: "cast", card: commander.card.name };
   const [first, ...rest] = view.castable;
   if (!first) return { type: "pass" };
-  const best = rest.reduce((most, c) => (c.manaValue > most.manaValue ? c : most), first);
+  const best = rest.reduce((most, c) => (c.manaToPay > most.manaToPay ? c : most), first);
   return { type: "cast", card: best.card.name };
 }
 

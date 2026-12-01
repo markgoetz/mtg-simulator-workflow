@@ -145,7 +145,7 @@ export default class Game {
       commandZone: this.commandZone.cards.map((card) => ({ card, tax: this.commandZone.tax(card) })),
       castable: [...this.hand.cards, ...this.commandZone.cards].flatMap((card) => {
         try {
-          return [{ card, manaValue: this.castingCost(card.name).payments.length }];
+          return [{ card, manaToPay: this.castingCost(card.name).payments.length }];
         } catch (error) {
           if (error instanceof CastingError) return [];
           throw error;
