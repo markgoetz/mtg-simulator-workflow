@@ -1,10 +1,13 @@
-import { join } from "node:path";
+import { basename, extname, join } from "node:path";
 
 export interface DefaultLogDirectoryOptions {
-  /** The commanders' names, in Decklist order. */
-  commanders: string[];
+  /** The path of the Decklist file, as given on the command line. */
+  decklistPath: string;
   seed: number;
 }
+
+/** Used when the Decklist file name has no letters or digits, so the folder never collapses into batches/ itself. */
+const FALLBACK_NAME = "decklist";
 
 /** A name in lower case with accents and apostrophes dropped, Æ as "ae", and any other run of symbols as one hyphen. */
 function slug(name: string): string {
@@ -18,7 +21,11 @@ function slug(name: string): string {
     .replace(/^-|-$/g, "");
 }
 
-/** Where the CLI writes a Batch's Game logs when --logs is not given: runs/<commanders>/seed-<seed>. */
-export default function defaultLogDirectory({ commanders, seed }: DefaultLogDirectoryOptions): string {
-  return join("runs", commanders.map(slug).join("-and-"), `seed-${seed}`);
+/**
+ * Where the CLI writes a Batch's Game logs when --logs is not given: batches/<decklist>/seed-<seed>, named after the
+ * Decklist file without its folders or extension.
+ */
+export default function defaultLogDirectory({ decklistPath, seed }: DefaultLogDirectoryOptions): string {
+  const name = basename(decklistPath, extname(decklistPath));
+  return join("batches", slug(name) || FALLBACK_NAME, `seed-${seed}`);
 }

@@ -56,10 +56,9 @@ export default function runCli(argv: string[]): string {
   }
 
   const { seed, gameLogs } = runBatch({ decklist, config, deps: { cardCache, createPlayerAgent } });
-  // The default directory belongs to this commander and seed, so playing them again starts it from scratch; a
+  // The default directory belongs to this Decklist file and seed, so playing them again starts it from scratch; a
   // directory given by --logs is the user's, so it is never emptied.
-  const commanders = decklist.commanders.map((c) => c.name);
-  const directory = values.logs ?? defaultLogDirectory({ commanders, seed });
+  const directory = values.logs ?? defaultLogDirectory({ decklistPath: path, seed });
   writeGameLogs({ directory, gameLogs, replaceExisting: values.logs === undefined });
 
   const summary = [

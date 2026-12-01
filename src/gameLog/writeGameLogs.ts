@@ -20,16 +20,45 @@ function gameNumberOf(log: GameLog): number {
   return setup.gameNumber;
 }
 
+/** How many of the files in the way an error names before summarising the rest. */
+const MAX_NAMED_FILES = 5;
+
+/** Creates the directory, failing clearly if the path is a file. */
+function makeDirectory(directory: string): void {
+  try {
+    mkdirSync(directory, { recursive: true });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "EEXIST" || code === "ENOTDIR")
+      throw new Error(`The Game log directory ${directory} is a file, not a directory`, { cause: error });
+    throw error;
+  }
+}
+
+/** Throws if the directory holds anything but hidden files such as .DS_Store, naming what is in the way. */
+function checkEmpty(directory: string): void {
+  const files = readdirSync(directory)
+    .filter((name) => !name.startsWith("."))
+    .sort();
+  if (files.length === 0) return;
+  const named = files.slice(0, MAX_NAMED_FILES).join(", ");
+  const rest = files.length > MAX_NAMED_FILES ? ` and ${files.length - MAX_NAMED_FILES} more` : "";
+  throw new Error(
+    `The Game log directory ${directory} is not empty (it holds ${named}${rest}); ` +
+      "remove it or write the Game logs elsewhere",
+  );
+}
+
 /**
  * Writes each Game log as JSON lines to its own file, game-<number>.jsonl, with the Game numbers padded to one width
- * so that the files sort in Game order. Throws if the directory already holds files, unless replacing it.
+ * so that the files sort in Game order. Throws if the directory already holds files other than hidden ones, unless
+ * replacing it.
  */
 export default function writeGameLogs({ directory, gameLogs, replaceExisting = false }: WriteGameLogsOptions): void {
   const numbers = gameLogs.map(gameNumberOf);
   if (replaceExisting) rmSync(directory, { recursive: true, force: true });
-  mkdirSync(directory, { recursive: true });
-  if (readdirSync(directory).length > 0)
-    throw new Error(`The Game log directory ${directory} is not empty; remove it or write the Game logs elsewhere`);
+  makeDirectory(directory);
+  checkEmpty(directory);
 
   const width = Math.max(MIN_NUMBER_WIDTH, ...numbers.map((n) => String(n).length));
   gameLogs.forEach((log, i) => {

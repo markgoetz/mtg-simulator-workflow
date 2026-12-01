@@ -43,7 +43,7 @@ describe("writeGameLogs", () => {
     writeFileSync(join(directory, "game-001.jsonl"), "");
 
     expect(() => writeGameLogs({ directory, gameLogs: [logOf(1)] })).toThrow(
-      `The Game log directory ${directory} is not empty; remove it or write the Game logs elsewhere`,
+      `The Game log directory ${directory} is not empty (it holds game-001.jsonl); remove it or write the Game logs elsewhere`,
     );
   });
 
@@ -54,6 +54,34 @@ describe("writeGameLogs", () => {
     writeGameLogs({ directory, gameLogs: [logOf(1)], replaceExisting: true });
 
     expect(readdirSync(directory)).toEqual(["game-001.jsonl"]);
+  });
+
+  it("ignores hidden files such as .DS_Store when deciding whether the directory is empty", () => {
+    const directory = mkdtempSync(join(tmpdir(), "writeGameLogs-"));
+    writeFileSync(join(directory, ".DS_Store"), "");
+
+    writeGameLogs({ directory, gameLogs: [logOf(1)] });
+
+    expect(readdirSync(directory)).toEqual([".DS_Store", "game-001.jsonl"]);
+  });
+
+  it("names the files that keep a directory from being empty", () => {
+    const directory = mkdtempSync(join(tmpdir(), "writeGameLogs-"));
+    writeFileSync(join(directory, "notes.txt"), "");
+    writeFileSync(join(directory, "game-001.jsonl"), "");
+
+    expect(() => writeGameLogs({ directory, gameLogs: [logOf(1)] })).toThrow(
+      `The Game log directory ${directory} is not empty (it holds game-001.jsonl, notes.txt); remove it or write the Game logs elsewhere`,
+    );
+  });
+
+  it("fails clearly when the directory is a file", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "writeGameLogs-")), "results.txt");
+    writeFileSync(file, "");
+
+    expect(() => writeGameLogs({ directory: file, gameLogs: [logOf(1)] })).toThrow(
+      `The Game log directory ${file} is a file, not a directory`,
+    );
   });
 
   it("fails clearly on a Game log with no setup event", () => {

@@ -24,7 +24,7 @@ flowchart LR
     agent[playerAgent] --> batch
     batch --> game[rulesEngine<br/>Game]
     game --> log[gameLog<br/>Game log]
-    log --> files[/One JSON-lines file per Game<br/>runs/&lt;commander&gt;/seed-&lt;seed&gt;/]
+    log --> files[/One JSON-lines file per Game<br/>batches/&lt;decklist&gt;/seed-&lt;seed&gt;/]
     log --> findings[findings<br/>commanderCastTurnDistribution]
     findings --> out[/Batch summary and distribution<br/>table on stdout/]
     findings -.-> report[/Markdown + JSON report<br/>planned/]
@@ -187,12 +187,12 @@ Cross-folder CLI tests in `test/` run the real process against fixture Decklists
 
 ## Data on disk
 
-| Path                            | Contents                                                                                                                                                                                                           | In git |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| `data/cards/`                   | Scryfall Oracle bulk download (the Card cache)                                                                                                                                                                     | no     |
-| `data/effects/` _(planned)_     | One validated effect translation per card                                                                                                                                                                          | yes    |
-| `decks/`                        | The user's own Decklists                                                                                                                                                                                           | no     |
-| `runs/<commander>/seed-<seed>/` | One Game log per Game (`game-001.jsonl`, …), written by the CLI when `--logs` is not given. Playing the same commander and seed again empties it first; a `--logs` directory that is not empty is refused instead. | no     |
+| Path                              | Contents                                                                                                                                                                                                                                                          | In git |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `data/cards/`                     | Scryfall Oracle bulk download (the Card cache)                                                                                                                                                                                                                    | no     |
+| `data/effects/` _(planned)_       | One validated effect translation per card                                                                                                                                                                                                                         | yes    |
+| `decks/`                          | The user's own Decklists                                                                                                                                                                                                                                          | no     |
+| `batches/<decklist>/seed-<seed>/` | One Game log per Game (`game-001.jsonl`, …), written by the CLI when `--logs` is not given, in a folder named after the Decklist file. Playing the same Decklist file and seed again empties it first; a `--logs` directory that is not empty is refused instead. | no     |
 
 ## Where the planned work fits
 

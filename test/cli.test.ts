@@ -95,12 +95,12 @@ describe("cli", () => {
     // Forests for Marwyn's {2}{G} on turn 3.
     const playMarwyn = (...extra: string[]) => run(fixture("marwyn-decklist.txt"), "--cards", cards, ...extra);
 
-    it("plays 100 Games to the default Horizon of 6, writing their Game logs under runs/<commander>/seed-<seed>", () => {
+    it("plays 100 Games to the default Horizon of 6, writing their Game logs under batches/<decklist>/seed-<seed>", () => {
       const { status, summary, logs, gameLogs } = play("--seed", "1");
 
       expect(status).toBe(0);
       expect(summary).toMatchObject({ Seed: "1", Games: "100", Horizon: "6", "Player agent": "heuristic" });
-      expect(summary["Game logs"]).toBe(join("runs", "atraxa-praetors-voice", "seed-1"));
+      expect(summary["Game logs"]).toBe(join("batches", "sample-decklist", "seed-1"));
       expect(readdirSync(logs)).toHaveLength(100);
       expect(gameLogs()[0]![0]).toEqual({
         seq: 0,
@@ -167,7 +167,7 @@ describe("cli", () => {
       expect(first.status).toBe(0);
       expect(Number(seed)).toBeGreaterThanOrEqual(0);
       expect(Number(seed)).toBeLessThanOrEqual(4294967295);
-      expect(first.summary["Game logs"]).toBe(join("runs", "atraxa-praetors-voice", `seed-${seed}`));
+      expect(first.summary["Game logs"]).toBe(join("batches", "sample-decklist", `seed-${seed}`));
       expect(play("--seed", seed, "--games", "2", "--horizon", "2").gameLogs()).toEqual(first.gameLogs());
     });
 
@@ -200,7 +200,7 @@ describe("cli", () => {
       expect(stderr).toContain(`--games must be an integer from 1 to 4294967295, got "${games}"`);
     });
 
-    it("starts the default Game log directory from scratch when the same commander and seed are played again", () => {
+    it("starts the default Game log directory from scratch when the same Decklist and seed are played again", () => {
       const cwd = mkdtempSync(join(tmpdir(), "cli-"));
       runIn(cwd, fixture("sample-decklist.txt"), "--cards", cards, "--seed", "1", "--games", "3", "--horizon", "1");
 
@@ -221,13 +221,13 @@ describe("cli", () => {
       expect(readdirSync(second.logs)).toEqual(["game-001.jsonl", "game-002.jsonl"]);
     });
 
-    it("keeps Batches of different commanders with the same seed apart", () => {
+    it("keeps Batches of different Decklists with the same seed apart", () => {
       const cwd = mkdtempSync(join(tmpdir(), "cli-"));
       runIn(cwd, fixture("sample-decklist.txt"), "--cards", cards, "--seed", "1", "--games", "1", "--horizon", "1");
       runIn(cwd, fixture("marwyn-decklist.txt"), "--cards", cards, "--seed", "1", "--games", "1", "--horizon", "1");
 
-      expect(readdirSync(join(cwd, "runs"))).toEqual(["atraxa-praetors-voice", "marwyn-the-nurturer"]);
-      expect(readdirSync(join(cwd, "runs", "marwyn-the-nurturer"))).toEqual(["seed-1"]);
+      expect(readdirSync(join(cwd, "batches"))).toEqual(["marwyn-decklist", "sample-decklist"]);
+      expect(readdirSync(join(cwd, "batches", "marwyn-decklist"))).toEqual(["seed-1"]);
     });
 
     it("refuses to write into a Game log directory given by --logs that already holds files", () => {

@@ -2,7 +2,8 @@ import type { CommanderCastTurnDistribution } from "./commanderCastTurnDistribut
 
 const cell = (text: string) => text.replace(/\|/g, "\\|");
 const row = (cells: string[]) => `| ${cells.map(cell).join(" | ")} |`;
-const share = (games: number, total: number) => `${games} (${Math.round((100 * games) / total)}%)`;
+const share = ({ games, total }: { games: number; total: number }) =>
+  `${games} (${Math.round((100 * games) / total)}%)`;
 
 /**
  * Formats the commander cast turn distribution as a Markdown table: one row per commander, one column per turn up to
@@ -13,8 +14,8 @@ export default function formatCommanderCastTurnDistribution(distribution: Comman
   const header = ["Commander", ...turns, "Not cast"];
   const rows = distribution.map(({ commander, games, castOnTurn, notCast }) => [
     commander,
-    ...castOnTurn.map((t) => share(t.games, games)),
-    share(notCast, games),
+    ...castOnTurn.map((t) => share({ games: t.games, total: games })),
+    share({ games: notCast, total: games }),
   ]);
   return [row(header), row(header.map(() => "---")), ...rows.map(row)].join("\n");
 }
