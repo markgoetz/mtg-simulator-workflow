@@ -55,6 +55,16 @@ describe("CommandZone", () => {
     expect(zone.tax(marwyn)).toBe(4);
   });
 
+  it("keeps the commander tax when a different copy of the commander's card data returns", () => {
+    const zone = new CommandZone([marwyn]);
+
+    zone.cast(marwyn);
+    zone.return({ ...marwyn });
+
+    expect(zone.tax(marwyn)).toBe(2);
+    expect(zone.find("Marwyn, the Nurturer")).toEqual(marwyn);
+  });
+
   it("counts the commander tax for each commander separately", () => {
     const zone = new CommandZone([thrasios, tymna]);
 

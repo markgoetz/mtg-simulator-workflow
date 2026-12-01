@@ -71,17 +71,16 @@ describe("cli", () => {
 
   describe("choosing the Game", () => {
     const play = (...extra: string[]) => run(fixture("sample-decklist.txt"), "--cards", cards, ...extra);
-    const lines = logLines;
 
     it("plays one Game to the default Horizon of 6 and prints the Game log as JSON lines", () => {
       const { status, stdout } = play("--seed", "1");
 
       expect(status).toBe(0);
-      expect(lines(stdout)).toHaveLength(2 + 7 + 1 + 6 * 4);
-      expect(lines(stdout)[0]).toBe(
+      expect(logLines(stdout)).toHaveLength(2 + 7 + 1 + 6 * 4);
+      expect(logLines(stdout)[0]).toBe(
         `{"seq":0,"type":"setup","turn":0,"commanders":["Atraxa, Praetors' Voice"],"seed":1}`,
       );
-      expect(lines(stdout).at(-1)).toBe('{"seq":33,"type":"turn-end","turn":6}');
+      expect(logLines(stdout).at(-1)).toBe('{"seq":33,"type":"turn-end","turn":6}');
     });
 
     it("prints the turn the commander was cast after the Game log, or that it was not cast", () => {
@@ -92,11 +91,11 @@ describe("cli", () => {
     });
 
     it("plays to the Horizon given by --horizon", () => {
-      expect(lines(play("--seed", "1", "--horizon", "2").stdout)).toHaveLength(2 + 7 + 1 + 2 * 4);
+      expect(logLines(play("--seed", "1", "--horizon", "2").stdout)).toHaveLength(2 + 7 + 1 + 2 * 4);
     });
 
     it("prints the same Game log for the same seed and a different shuffle for a different seed", () => {
-      const shuffle = (seed: string) => lines(play("--seed", seed).stdout)[1];
+      const shuffle = (seed: string) => logLines(play("--seed", seed).stdout)[1];
 
       expect(shuffle("5")).toBe(shuffle("5"));
       expect(shuffle("5")).not.toBe(shuffle("6"));
@@ -129,7 +128,7 @@ describe("cli", () => {
       const [setup] = events(stdout);
 
       expect(status).toBe(0);
-      expect(lines(stdout)).toHaveLength(2 + 7 + 1 + 2 * 4);
+      expect(logLines(stdout)).toHaveLength(2 + 7 + 1 + 2 * 4);
       expect(Number.isInteger(setup?.seed)).toBe(true);
       expect(setup?.seed).toBeGreaterThanOrEqual(0);
       expect(setup?.seed).toBeLessThanOrEqual(4294967295);
