@@ -30,6 +30,17 @@ Coding standards for this repo. `/code-review` checks changes against this docum
 - `strict` mode stays on; fix type errors rather than suppressing them.
 - Run `npm run typecheck` regularly. TypeScript is pinned to 6.0.x because `typescript-eslint` and `dependency-cruiser` do not support 7 yet; upgrade once both do.
 
+## Functions
+
+- **Prefer a single object argument over several positional arguments.** Write `parseInteger({ option, text, min, max })` rather than `parseInteger(option, text, min, max)`. Named properties make call sites read without jumping to the definition, make argument order irrelevant, and let optional parameters be added without breaking callers.
+- **Always use an object argument when any of these hold:**
+  - the function takes **three or more** arguments;
+  - any argument is a **boolean** (a bare `true` or `false` at a call site says nothing about what it means);
+  - **two or more arguments share a type** (for example two `string`s or two `CardData`s), where swapping them would still type-check.
+- Destructure the object in the signature (`function f({ seed, horizon }: BatchConfig)`) and give the parameter type a name when it is exported or reused.
+- A primary argument followed by an optional options object is fine (`parseDecklist(text, options)`, `scriptedAgent(actions, options)`).
+- Single-argument functions are fine as they are. Callbacks whose signature is fixed by someone else (array methods, sort comparators, Node APIs) are exempt. Helpers defined inside test files are exempt too.
+
 ## Linting, formatting and checks
 
 - **ESLint** (`npm run lint`) uses the `typescript-eslint` recommended rules and fails source files over 200 lines (test files are exempt).

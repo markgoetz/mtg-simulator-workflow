@@ -47,7 +47,7 @@ export default function runCli(argv: string[]): string {
   if (errors.length > 0) {
     throw new Error(`The Decklist is not valid for Commander:\n\n${formatErrorsAsMarkdownTable(errors)}`);
   }
-  const { gameLogs } = runBatch(decklist, batch, { cardCache, playerAgent });
+  const { gameLogs } = runBatch({ decklist, config: batch, deps: { cardCache, playerAgent } });
   const log = gameLogs[0]!;
   const castTurns = commanderCastTurns(log).map(({ commander, turn }) =>
     turn === undefined ? `${commander}: not cast` : `${commander}: cast on turn ${turn}`,

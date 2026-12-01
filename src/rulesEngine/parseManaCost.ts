@@ -5,10 +5,16 @@ export interface ManaCost {
   generic: number;
 }
 
+export interface ManaCostText {
+  manaCost: string;
+  /** Names the card in the error for an unsupported symbol. */
+  cardName: string;
+}
+
 const COLOURS = new Set(["W", "U", "B", "R", "G", "C"]);
 
 /** Parses a mana cost such as "{2}{G}{G/W}". X counts as 0 and snow as 1 generic; Phyrexian mana is paid with its colour. */
-export default function parseManaCost(manaCost: string, cardName: string): ManaCost {
+export default function parseManaCost({ manaCost, cardName }: ManaCostText): ManaCost {
   const cost: ManaCost = { coloured: [], generic: 0 };
   for (const [, symbol] of manaCost.matchAll(/\{([^}]*)\}/g)) {
     const token = symbol!;

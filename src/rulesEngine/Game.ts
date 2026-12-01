@@ -6,6 +6,7 @@ import CastingError from "./CastingError.js";
 import CommandZone from "./CommandZone.js";
 import createRandom from "./createRandom.js";
 import entersTapped from "./entersTapped.js";
+import findTappablePermanent, { type TappableQuery } from "./findTappablePermanent.js";
 import Hand from "./Hand.js";
 import hasType from "./hasType.js";
 import type OpeningHandChooser from "./OpeningHandChooser.js";
@@ -13,6 +14,7 @@ import type Permanent from "./Permanent.js";
 import shuffle from "./shuffle.js";
 
 const PERMANENT_TYPES = ["Creature", "Artifact", "Enchantment", "Planeswalker", "Battle"];
+const isCreature = (card: CardData) => hasType(card, "Creature");
 
 export interface GameOptions {
   commanders: CardData[];
@@ -24,6 +26,10 @@ export interface GameOptions {
 }
 
 type ActionType = "play-land" | "cast" | "attack" | "activate";
+
+interface PermanentQuery extends Pick<TappableQuery, "name" | "allowed" | "required"> {
+  action: ActionType;
+}
 
 /** One goldfish Game: the zones and turn structure. It decides what is allowed, not what to do. */
 export default class Game {
@@ -81,10 +87,11 @@ export default class Game {
 
   /** Plays a land from hand: one a turn, tapped if it says so. */
   playLand(name: string): void {
+    const reject = (reason: string) => this.reject({ action: "play-land", card: name, reason });
     const card = this.cardInHand(name);
-    if (typeof card === "string") return this.reject("play-land", name, card);
-    if (!hasType(card, "Land")) return this.reject("play-land", name, `${name} is not a land`);
-    if (this.landPlayed) return this.reject("play-land", name, "a land was already played this turn");
+    if (typeof card === "string") return reject(card);
+    if (!hasType(card, "Land")) return reject(`${name} is not a land`);
+    if (this.landPlayed) return reject("a land was already played this turn");
     this.landPlayed = true;
     this.hand.remove(card);
     const tapped = entersTapped(card);
@@ -101,7 +108,7 @@ export default class Game {
     try {
       casting = this.castingCost(name);
     } catch (error) {
-      if (error instanceof CastingError) return this.reject("cast", name, error.message);
+      if (error instanceof CastingError) return this.reject({ action: "cast", card: name, reason: error.message });
       throw error;
     }
     const { card, fromHand, manaCost, tax, payments } = casting;
@@ -122,7 +129,7 @@ export default class Game {
 
   /** Attacks with a creature, tapping it. A creature that entered this turn cannot. */
   attack(name: string): void {
-    const permanent = this.untappedPermanent("attack", name, (card) => hasType(card, "Creature"), "a creature");
+    const permanent = this.untappedPermanent({ action: "attack", name, allowed: isCreature, required: "a creature" });
     if (!permanent) return;
     permanent.tapped = true;
     this.options.recorder.record({ type: "attack", turn: this.turn, card: name });
@@ -130,7 +137,7 @@ export default class Game {
 
   /** Uses a permanent's tap ability, tapping it; the ability has no effect yet. A creature that entered this turn cannot. */
   activate(name: string): void {
-    const permanent = this.untappedPermanent("activate", name, () => true, "");
+    const permanent = this.untappedPermanent({ action: "activate", name, allowed: () => true, required: "" });
     if (!permanent) return;
     permanent.tapped = true;
     this.options.recorder.record({ type: "activate", turn: this.turn, card: name });
@@ -163,30 +170,22 @@ export default class Game {
   }
 
   private isSick(permanent: Permanent): boolean {
-    return permanent.enteredTurn === this.turn && hasType(permanent.card, "Creature");
+    return permanent.enteredTurn === this.turn && isCreature(permanent.card);
   }
 
   /** Finds a permanent that may tap now, or records why none can. */
-  private untappedPermanent(
-    action: ActionType,
-    name: string,
-    allowed: (card: CardData) => boolean,
-    required: string,
-  ): Permanent | undefined {
-    const named = this.battlefield.filter((p) => p.card.name === name);
-    if (named.length === 0) return void this.reject(action, name, `${name} is not on the battlefield`);
-    if (!named.every((p) => allowed(p.card))) return void this.reject(action, name, `${name} is not ${required}`);
-    const ready = named.find((p) => !p.tapped && !this.isSick(p));
-    if (ready) return ready;
-    const reason = named.some((p) => !p.tapped) ? `${name} has summoning sickness` : `${name} is tapped`;
-    return void this.reject(action, name, reason);
+  private untappedPermanent({ action, name, allowed, required }: PermanentQuery): Permanent | undefined {
+    const isSick = (permanent: Permanent) => this.isSick(permanent);
+    const found = findTappablePermanent({ battlefield: this.battlefield, name, allowed, required, isSick });
+    if (typeof found !== "string") return found;
+    return void this.reject({ action, card: name, reason: found });
   }
 
   private cardInHand(name: string): CardData | string {
     return this.hand.cards.find((card) => card.name === name) ?? `${name} is not in hand`;
   }
 
-  private reject(action: ActionType, card: string, reason: string): void {
+  private reject({ action, card, reason }: { action: ActionType; card: string; reason: string }): void {
     this.options.recorder.record({ type: "illegal-action", turn: this.turn, action, card, reason });
   }
 

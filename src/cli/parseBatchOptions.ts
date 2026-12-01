@@ -3,7 +3,15 @@ import { MAX_SEED, type BatchConfig } from "../batch/index.js";
 
 export const DEFAULT_HORIZON = 6;
 
-function parseInteger(option: string, text: string, rule: string, min: number, max: number): number {
+interface IntegerOption {
+  option: string;
+  text: string;
+  rule: string;
+  min: number;
+  max: number;
+}
+
+function parseInteger({ option, text, rule, min, max }: IntegerOption): number {
   const value = /^\d+$/.test(text) ? Number(text) : Number.NaN;
   if (!(value >= min && value <= max)) throw new Error(`--${option} must be ${rule}, got "${text}"`);
   return value;
@@ -15,10 +23,22 @@ export default function parseBatchOptions(options: { seed?: string; horizon?: st
     seed:
       options.seed === undefined
         ? randomInt(MAX_SEED + 1)
-        : parseInteger("seed", options.seed, `an integer from 0 to ${MAX_SEED}`, 0, MAX_SEED),
+        : parseInteger({
+            option: "seed",
+            text: options.seed,
+            rule: `an integer from 0 to ${MAX_SEED}`,
+            min: 0,
+            max: MAX_SEED,
+          }),
     horizon:
       options.horizon === undefined
         ? DEFAULT_HORIZON
-        : parseInteger("horizon", options.horizon, "a positive integer", 1, Number.MAX_SAFE_INTEGER),
+        : parseInteger({
+            option: "horizon",
+            text: options.horizon,
+            rule: "a positive integer",
+            min: 1,
+            max: Number.MAX_SAFE_INTEGER,
+          }),
   };
 }

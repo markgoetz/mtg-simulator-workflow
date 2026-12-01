@@ -166,7 +166,7 @@ Notes on the design:
 
 ## Seams and test strategy
 
-The main test seam is `runBatch(decklist, config, deps)`. A fixture Card cache, a seeded shuffle and a `scriptedAgent` make every Game log exactly predictable, so most behaviour (parsing, resolution, mulligans, mana, the Horizon) is tested by asserting on Game log events rather than on engine internals.
+The main test seam is `runBatch({ decklist, config, deps })`. A fixture Card cache, a seeded shuffle and a `scriptedAgent` make every Game log exactly predictable, so most behaviour (parsing, resolution, mulligans, mana, the Horizon) is tested by asserting on Game log events rather than on engine internals.
 
 Injected dependencies:
 
