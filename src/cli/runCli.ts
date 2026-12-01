@@ -6,7 +6,7 @@ import { formatErrorsAsMarkdownTable, validateCommanderRules } from "../commande
 import { parseDecklist } from "../decklist/index.js";
 import { commanderCastTurns } from "../findings/index.js";
 import { formatGameLog } from "../gameLog/index.js";
-import { scriptedAgent } from "../playerAgent/index.js";
+import { heuristicAgent } from "../playerAgent/index.js";
 import parseBatchOptions from "./parseBatchOptions.js";
 
 /**
@@ -45,7 +45,7 @@ export default function runCli(argv: string[]): string {
   if (errors.length > 0) {
     throw new Error(`The Decklist is not valid for Commander:\n\n${formatErrorsAsMarkdownTable(errors)}`);
   }
-  const { gameLogs } = runBatch(decklist, batch, { cardCache, playerAgent: scriptedAgent() });
+  const { gameLogs } = runBatch(decklist, batch, { cardCache, playerAgent: heuristicAgent() });
   const log = gameLogs[0]!;
   const castTurns = commanderCastTurns(log).map(({ commander, turn }) =>
     turn === undefined ? `${commander}: not cast` : `${commander}: cast on turn ${turn}`,

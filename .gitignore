@@ -230,3 +230,6 @@ decks/
 
 # Raw Scryfall card data (fetched by `npm run cards:refresh`)
 data/cards/
+
+# Claude Code worktrees: other branches checked out inside this one
+.claude/worktrees/

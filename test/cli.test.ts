@@ -13,6 +13,12 @@ function events(stdout: string): Record<string, unknown>[] {
   return logLines(stdout).map((line) => JSON.parse(line));
 }
 
+/** The turns the Game log starts, in order. */
+const turnsPlayed = (stdout: string): unknown[] =>
+  events(stdout)
+    .filter((e) => e.type === "turn-start")
+    .map((e) => e.turn);
+
 function run(...args: string[]) {
   const result = spawnSync(process.execPath, ["--import", "tsx", cli, ...args], { encoding: "utf8" });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
@@ -76,22 +82,32 @@ describe("cli", () => {
       const { status, stdout } = play("--seed", "1");
 
       expect(status).toBe(0);
-      expect(logLines(stdout)).toHaveLength(2 + 7 + 1 + 6 * 4);
       expect(logLines(stdout)[0]).toBe(
         `{"seq":0,"type":"setup","turn":0,"commanders":["Atraxa, Praetors' Voice"],"seed":1}`,
       );
-      expect(logLines(stdout).at(-1)).toBe('{"seq":33,"type":"turn-end","turn":6}');
+      expect(turnsPlayed(stdout)).toEqual([1, 2, 3, 4, 5, 6]);
+      expect(events(stdout).at(-1)).toMatchObject({ type: "turn-end", turn: 6 });
     });
 
     it("prints the turn the commander was cast after the Game log, or that it was not cast", () => {
       const { stdout } = play("--seed", "1");
 
-      // The CLI's Player agent passes every turn for now, so the commander stays in the command zone.
+      // Atraxa needs {G}{W}{U}{B}, and the sample Decklist's lands are all Forests.
       expect(stdout.split("\n\n")[1]).toBe("Atraxa, Praetors' Voice: not cast\n");
     });
 
+    // Every hand is seven Forests: the heuristic Player agent mulligans twice, keeps, and has the three
+    // Forests for Marwyn's {2}{G} on turn 3.
+    it("plays the Game with the heuristic Player agent, casting the commander once it can pay for it", () => {
+      const { status, stdout } = run(fixture("marwyn-decklist.txt"), "--cards", cards, "--seed", "1");
+
+      expect(status).toBe(0);
+      expect(events(stdout).filter((e) => e.type === "mulligan")).toHaveLength(2);
+      expect(stdout.split("\n\n")[1]).toBe("Marwyn, the Nurturer: cast on turn 3\n");
+    });
+
     it("plays to the Horizon given by --horizon", () => {
-      expect(logLines(play("--seed", "1", "--horizon", "2").stdout)).toHaveLength(2 + 7 + 1 + 2 * 4);
+      expect(turnsPlayed(play("--seed", "1", "--horizon", "2").stdout)).toEqual([1, 2]);
     });
 
     it("prints the same Game log for the same seed and a different shuffle for a different seed", () => {
@@ -128,7 +144,7 @@ describe("cli", () => {
       const [setup] = events(stdout);
 
       expect(status).toBe(0);
-      expect(logLines(stdout)).toHaveLength(2 + 7 + 1 + 2 * 4);
+      expect(turnsPlayed(stdout)).toEqual([1, 2]);
       expect(Number.isInteger(setup?.seed)).toBe(true);
       expect(setup?.seed).toBeGreaterThanOrEqual(0);
       expect(setup?.seed).toBeLessThanOrEqual(4294967295);

@@ -5,7 +5,7 @@ import { loadCardCache } from "../cardData/index.js";
 import { parseDecklist } from "../decklist/index.js";
 import type { GameLog } from "../gameLog/index.js";
 import type { GameView } from "../gameView/index.js";
-import { scriptedAgent, type Action, type PlayerAgent } from "../playerAgent/index.js";
+import { heuristicAgent, scriptedAgent, type Action, type PlayerAgent } from "../playerAgent/index.js";
 import runBatch from "./runBatch.js";
 
 const cardCache = loadCardCache(
@@ -494,6 +494,22 @@ describe("runBatch commanders", () => {
     expect(last.battlefield.map((p) => [p.card.name, p.summoningSick])).toContainEqual(["Marwyn, the Nurturer", true]);
   });
 
+  // Seed 2: the opening hand is five Forests, Cultivate and Sol Ring; then draws Forest, Æther Vial and Arcane Signet.
+  it("shows the Player agent what untapped lands can pay for now, from hand and the command zone", () => {
+    const { views } = play(2, 3, [FOREST, PASS, FOREST, PASS, FOREST, PASS]);
+    const castable = (view: GameView) => view.castable.map((c) => [c.card.name, c.manaValue]);
+
+    expect(castable(views[0]!)).toEqual([]);
+    expect(castable(views[1]!)).toEqual([["Sol Ring", 1]]);
+    expect(castable(views.at(-1)!)).toEqual([
+      ["Cultivate", 3],
+      ["Sol Ring", 1],
+      ["Æther Vial", 1],
+      ["Arcane Signet", 2],
+      ["Marwyn, the Nurturer", 3],
+    ]);
+  });
+
   it("starts both partner commanders in the command zone, each with no commander tax", () => {
     const partners = readDecklist("partner-decklist.txt");
     const views: GameView[] = [];
@@ -511,6 +527,38 @@ describe("runBatch commanders", () => {
     expect(views[0]!.commandZone.map((c) => [c.card.name, c.tax])).toEqual([
       ["Thrasios, Triton Hero", 0],
       ["Tymna the Weaver", 0],
+    ]);
+  });
+});
+
+describe("runBatch with the heuristic Player agent", () => {
+  // Seed 2: the opening hand is five Forests, Cultivate and Sol Ring; then draws Forest, Æther Vial, Arcane Signet,
+  // Birds of Paradise, Forest, Forest. Worked by hand: keep (five lands), then a Forest every turn, spending the
+  // lands on the commander first and otherwise on the costliest card that fits.
+  it("plays a land and casts what it can afford each turn, the commander first, without an illegal action", () => {
+    const decklist = parseDecklist(
+      readFileSync(fileURLToPath(new URL("./fixtures/commander-decklist.txt", import.meta.url)), "utf8"),
+    );
+    const { gameLogs } = runBatch(decklist, { seed: 2, horizon: 6 }, { cardCache, playerAgent: heuristicAgent() });
+    const events = gameLogs[0]!.events;
+
+    expect(events.filter((e) => ["mulligan", "illegal-action"].includes(e.type))).toEqual([]);
+    const plays = events.flatMap((e) =>
+      e.type === "play-land" || e.type === "cast" ? [[e.turn, e.type, e.card]] : [],
+    );
+    expect(plays).toEqual([
+      [1, "play-land", "Forest"],
+      [1, "cast", "Sol Ring"],
+      [2, "play-land", "Forest"],
+      [2, "cast", "Æther Vial"],
+      [3, "play-land", "Forest"],
+      [3, "cast", "Marwyn, the Nurturer"],
+      [4, "play-land", "Forest"],
+      [4, "cast", "Cultivate"],
+      [4, "cast", "Birds of Paradise"],
+      [5, "play-land", "Forest"],
+      [5, "cast", "Arcane Signet"],
+      [6, "play-land", "Forest"],
     ]);
   });
 });

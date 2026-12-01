@@ -45,7 +45,7 @@ describe("runCli decklist file location", () => {
     const [setup, shuffle] = events(out);
     expect(setup).toMatchObject({ commanders: ["Tymna the Weaver", "Thrasios, Triton Hero"] });
     expect(shuffle?.library).toHaveLength(98);
-    // The CLI's Player agent passes every turn for now.
+    // With only Forests for mana, neither commander can be paid for: Tymna needs {W}{B}, Thrasios {U}.
     expect(castTurns(out)).toEqual(["Tymna the Weaver: not cast", "Thrasios, Triton Hero: not cast"]);
   });
 

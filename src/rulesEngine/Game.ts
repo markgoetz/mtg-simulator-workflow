@@ -1,14 +1,14 @@
 import type { CardData } from "../cardData/index.js";
 import type { GameLogRecorder } from "../gameLog/index.js";
 import type { GameView } from "../gameView/index.js";
+import castingCost, { type CastingCost } from "./castingCost.js";
+import CastingError from "./CastingError.js";
 import CommandZone from "./CommandZone.js";
 import createRandom from "./createRandom.js";
 import entersTapped from "./entersTapped.js";
 import Hand from "./Hand.js";
 import hasType from "./hasType.js";
 import type OpeningHandChooser from "./OpeningHandChooser.js";
-import parseManaCost from "./parseManaCost.js";
-import payWithLands from "./payWithLands.js";
 import type Permanent from "./Permanent.js";
 import shuffle from "./shuffle.js";
 
@@ -97,18 +97,14 @@ export default class Game {
    * A commander costs {2} more for each previous cast (commander tax). Card effects are not resolved yet.
    */
   cast(name: string): void {
-    const fromHand = this.hand.cards.find((c) => c.name === name);
-    const card = fromHand ?? this.commandZone.find(name);
-    if (!card) return this.reject("cast", name, `${name} is not in hand or the command zone`);
-    if (hasType(card, "Land")) return this.reject("cast", name, `${name} is a land, so it is played rather than cast`);
-    const manaCost = card.faces[0]?.manaCost ?? card.manaCost;
-    if (manaCost === "") return this.reject("cast", name, `${name} has no mana cost`);
-    const tax = fromHand ? 0 : this.commandZone.tax(card);
-    const cost = parseManaCost(manaCost, name);
-    cost.generic += tax;
-    const payments = payWithLands(cost, this.battlefield, this.commanderColours);
-    const taxText = tax > 0 ? ` plus {${tax}} commander tax` : "";
-    if (!payments) return this.reject("cast", name, `cannot pay ${manaCost}${taxText}`);
+    let casting: CastingCost;
+    try {
+      casting = this.castingCost(name);
+    } catch (error) {
+      if (error instanceof CastingError) return this.reject("cast", name, error.message);
+      throw error;
+    }
+    const { card, fromHand, manaCost, tax, payments } = casting;
 
     const { recorder } = this.options;
     for (const { source, mana } of payments) {
@@ -147,10 +143,23 @@ export default class Game {
       hand: [...this.hand.cards],
       battlefield: this.battlefield.map((p) => ({ card: p.card, tapped: p.tapped, summoningSick: this.isSick(p) })),
       commandZone: this.commandZone.cards.map((card) => ({ card, tax: this.commandZone.tax(card) })),
+      castable: [...this.hand.cards, ...this.commandZone.cards].flatMap((card) => {
+        try {
+          return [{ card, manaValue: this.castingCost(card.name).payments.length }];
+        } catch (error) {
+          if (error instanceof CastingError) return [];
+          throw error;
+        }
+      }),
       librarySize: this.library.length,
       mulligansTaken: this.hand.mulligansTaken,
       landPlayed: this.landPlayed,
     };
+  }
+
+  private castingCost(name: string): CastingCost {
+    const { hand, commandZone, battlefield, commanderColours } = this;
+    return castingCost(name, { hand: hand.cards, commandZone, battlefield, commanderColours });
   }
 
   private isSick(permanent: Permanent): boolean {
