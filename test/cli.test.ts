@@ -239,5 +239,26 @@ describe("cli", () => {
       expect(status).toBe(1);
       expect(stderr).toContain(`The Game log directory ${directory} is not empty`);
     });
+
+    it("checks the Game log directory before playing, so a bad directory costs no Games", () => {
+      const directory = mkdtempSync(join(tmpdir(), "cli-logs-"));
+      play("--seed", "1", "--games", "1", "--logs", directory);
+
+      // A Horizon of 100 would fail in Game 1 when the 99-card library runs out; the directory is refused first.
+      const { status, stderr } = play("--seed", "1", "--games", "1", "--horizon", "100", "--logs", directory);
+
+      expect(status).toBe(1);
+      expect(stderr).toContain(`The Game log directory ${directory} is not empty`);
+      expect(stderr).not.toContain("Cannot draw");
+    });
+
+    it("says where the Game logs of the Games before a failed Game are", () => {
+      const directory = join(mkdtempSync(join(tmpdir(), "cli-logs-")), "atraxa");
+      const { status, stderr } = play("--seed", "1", "--games", "3", "--horizon", "100", "--logs", directory);
+
+      expect(status).toBe(1);
+      expect(stderr).toContain("Game 1 of 3 (seed 1) failed: Cannot draw on turn");
+      expect(stderr).toContain(`The Game logs of the 0 Games played before it are in ${directory}`);
+    });
   });
 });

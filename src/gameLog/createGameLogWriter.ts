@@ -3,13 +3,17 @@ import { join } from "node:path";
 import formatGameLog from "./formatGameLog.js";
 import type GameLog from "./GameLog.js";
 
-export interface WriteGameLogsOptions {
+export interface GameLogWriterOptions {
   /** Created if missing. Unless it is being replaced, it must be empty, so the logs of different Batches never mix. */
   directory: string;
-  gameLogs: GameLog[];
+  /** How many Games the Batch will play; the file names are padded to the width of this number. */
+  games: number;
   /** Delete everything already in the directory first. */
   replaceExisting?: boolean;
 }
+
+/** Writes one Game log to its own file. */
+export type GameLogWriter = (log: GameLog) => void;
 
 /** The smallest width for the Game number in a file name, so small Batches still sort well by name. */
 const MIN_NUMBER_WIDTH = 3;
@@ -50,19 +54,22 @@ function checkEmpty(directory: string): void {
 }
 
 /**
- * Writes each Game log as JSON lines to its own file, game-<number>.jsonl, with the Game numbers padded to one width
- * so that the files sort in Game order. Throws if the directory already holds files other than hidden ones, unless
- * replacing it.
+ * Prepares the directory, before any Game is played, and returns a writer that saves each Game log as soon as it is
+ * given: JSON lines in its own file, game-<number>.jsonl, with the Game numbers padded to one width so that the files
+ * sort in Game order. Throws if the directory already holds files other than hidden ones, unless replacing it.
  */
-export default function writeGameLogs({ directory, gameLogs, replaceExisting = false }: WriteGameLogsOptions): void {
-  const numbers = gameLogs.map(gameNumberOf);
+export default function createGameLogWriter({
+  directory,
+  games,
+  replaceExisting = false,
+}: GameLogWriterOptions): GameLogWriter {
   if (replaceExisting) rmSync(directory, { recursive: true, force: true });
   makeDirectory(directory);
   checkEmpty(directory);
 
-  const width = Math.max(MIN_NUMBER_WIDTH, ...numbers.map((n) => String(n).length));
-  gameLogs.forEach((log, i) => {
-    const file = join(directory, `game-${String(numbers[i]).padStart(width, "0")}.jsonl`);
+  const width = Math.max(MIN_NUMBER_WIDTH, String(games).length);
+  return (log) => {
+    const file = join(directory, `game-${String(gameNumberOf(log)).padStart(width, "0")}.jsonl`);
     writeFileSync(file, `${formatGameLog(log)}\n`);
-  });
+  };
 }

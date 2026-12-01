@@ -1,4 +1,4 @@
-import type { CommanderCastTurnDistribution } from "./commanderCastTurnDistribution.js";
+import type { CommanderCastTurnDistribution } from "./createCommanderCastTurnTally.js";
 
 const cell = (text: string) => text.replace(/\|/g, "\\|");
 const row = (cells: string[]) => `| ${cells.map(cell).join(" | ")} |`;

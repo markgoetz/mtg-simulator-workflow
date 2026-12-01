@@ -3,5 +3,5 @@ export type { default as GameLogEvent, GameLogEventBody } from "./GameLogEvent.j
 export { default as createGameLogRecorder } from "./createGameLogRecorder.js";
 export type { GameLogRecorder } from "./createGameLogRecorder.js";
 export { default as formatGameLog } from "./formatGameLog.js";
-export { default as writeGameLogs } from "./writeGameLogs.js";
-export type { WriteGameLogsOptions } from "./writeGameLogs.js";
+export { default as createGameLogWriter } from "./createGameLogWriter.js";
+export type { GameLogWriter, GameLogWriterOptions } from "./createGameLogWriter.js";

@@ -4,8 +4,8 @@ import { runBatch } from "../batch/index.js";
 import { DEFAULT_CACHE_PATH, loadCardCache, resolveDecklist } from "../cardData/index.js";
 import { formatErrorsAsMarkdownTable, validateCommanderRules } from "../commanderRules/index.js";
 import { parseDecklist } from "../decklist/index.js";
-import { commanderCastTurnDistribution, formatCommanderCastTurnDistribution } from "../findings/index.js";
-import { writeGameLogs } from "../gameLog/index.js";
+import { createCommanderCastTurnTally, formatCommanderCastTurnDistribution } from "../findings/index.js";
+import { createGameLogWriter } from "../gameLog/index.js";
 import defaultLogDirectory from "./defaultLogDirectory.js";
 import parseBatchOptions from "./parseBatchOptions.js";
 import parsePlayerAgentOption, { DEFAULT_PLAYER_AGENT } from "./parsePlayerAgentOption.js";
@@ -55,19 +55,44 @@ export default function runCli(argv: string[]): string {
     throw new Error(`The Decklist is not valid for Commander:\n\n${formatErrorsAsMarkdownTable(errors)}`);
   }
 
-  const { seed, gameLogs } = runBatch({ decklist, config, deps: { cardCache, createPlayerAgent } });
   // The default directory belongs to this Decklist file and seed, so playing them again starts it from scratch; a
-  // directory given by --logs is the user's, so it is never emptied.
-  const directory = values.logs ?? defaultLogDirectory({ decklistPath: path, seed });
-  writeGameLogs({ directory, gameLogs, replaceExisting: values.logs === undefined });
+  // directory given by --logs is the user's, so it is never emptied. Either is ready before the first Game is played.
+  const directory = values.logs ?? defaultLogDirectory({ decklistPath: path, seed: config.seed });
+  const writeGameLog = createGameLogWriter({
+    directory,
+    games: config.games,
+    replaceExisting: values.logs === undefined,
+  });
+  const tally = createCommanderCastTurnTally();
+  let written = 0;
+
+  try {
+    runBatch({
+      decklist,
+      config,
+      deps: {
+        cardCache,
+        createPlayerAgent,
+        onGameLog: (log) => {
+          writeGameLog(log);
+          written++;
+          tally.add(log);
+        },
+      },
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const games = written === 1 ? "1 Game" : `${written} Games`;
+    throw new Error(`${message}\nThe Game logs of the ${games} played before it are in ${directory}`, { cause: error });
+  }
 
   const summary = [
-    `Seed: ${seed}`,
+    `Seed: ${config.seed}`,
     `Games: ${config.games}`,
     `Horizon: ${config.horizon}`,
     `Player agent: ${agent}`,
     `Game logs: ${directory}`,
   ];
-  const distribution = formatCommanderCastTurnDistribution(commanderCastTurnDistribution(gameLogs));
+  const distribution = formatCommanderCastTurnDistribution(tally.distribution());
   return [...summary, "", distribution].join("\n");
 }

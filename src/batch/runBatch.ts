@@ -18,6 +18,11 @@ export interface BatchDeps {
   cardCache: CardCache;
   /** Makes the Player agent for one Game; each Game gets a fresh one, so no agent state carries between Games. */
   createPlayerAgent: () => PlayerAgent;
+  /**
+   * Receives each Game log as soon as its Game ends, before the next Game starts. The Batch keeps none of them, so
+   * its memory does not grow with the number of Games, and the logs of the Games before one that fails are kept.
+   */
+  onGameLog: (log: GameLog) => void;
 }
 
 export interface RunBatchOptions {
@@ -29,21 +34,19 @@ export interface RunBatchOptions {
 export interface BatchResult {
   /** The Batch seed, which with the Decklist, the Player agent, the Horizon and the number of Games reproduces every Game. */
   seed: number;
-  /** One Game log per Game, in the order the Games were played. */
-  gameLogs: GameLog[];
 }
 
-/** Plays the Batch of Games of a Decklist and returns their Game logs. */
+/** Plays the Batch of Games of a Decklist, handing each Game log to deps.onGameLog as its Game ends. */
 export default function runBatch({ decklist, config, deps }: RunBatchOptions): BatchResult {
   validateBatchConfig(config);
   const { commanders, cards } = resolveDecklist(decklist, deps.cardCache);
   const library: CardData[] = cards.flatMap(({ cardData, quantity }) => Array<CardData>(quantity).fill(cardData));
 
-  const gameLogs = Array.from({ length: config.games }, (_, index) => {
-    const gameNumber = index + 1;
-    const seed = (config.seed + index) % (MAX_SEED + 1);
+  for (let gameNumber = 1; gameNumber <= config.games; gameNumber++) {
+    const seed = (config.seed + gameNumber - 1) % (MAX_SEED + 1);
+    let log: GameLog;
     try {
-      return playGame({
+      log = playGame({
         commanders,
         library,
         seed,
@@ -55,6 +58,7 @@ export default function runBatch({ decklist, config, deps }: RunBatchOptions): B
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(`Game ${gameNumber} of ${config.games} (seed ${seed}) failed: ${message}`, { cause: error });
     }
-  });
-  return { seed: config.seed, gameLogs };
+    deps.onGameLog(log);
+  }
+  return { seed: config.seed };
 }
