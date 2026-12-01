@@ -4,13 +4,32 @@ This repository represents an agentic workflow to simulate playtesting Magic the
 
 ## Usage
 
-Run the CLI with the path to a Decklist text export. It checks the Decklist against Commander rules, plays one Game and prints the Game log as JSON lines. The `decks/` folder is gitignored, so it is a good place to keep your own:
+Run the CLI with the path to a Decklist text export. It checks the Decklist against Commander rules, plays a Batch of Games, writes one Game log per Game and prints the commander cast turn distribution. The `decks/` folder is gitignored, so it is a good place to keep your own:
 
 ```sh
 npm run decklist -- decks/atraxa.txt
 npm run decklist -- decks/atraxa.txt --commander "Atraxa, Praetors' Voice"  # name the commander explicitly
-npm run decklist -- decks/atraxa.txt --seed 42 --horizon 4  # same seed, same Game log
+npm run decklist -- decks/atraxa.txt --seed 42 --games 500 --horizon 4  # same seed, same Games
 npm run decklist -- decks/atraxa.txt --agent scripted  # a Player agent that passes every turn
+npm run decklist -- decks/atraxa.txt --logs /tmp/atraxa-logs  # write the Game logs somewhere else
 ```
 
-Without `--seed`, a random seed is chosen and written in the Game log's `setup` event, so any Game can be replayed. `--horizon` is the number of turns to play, six by default. `--agent` picks the Player agent: `heuristic` (the default) plays a land and casts what it can afford each turn, the commander first; `scripted` passes every turn.
+The output is a summary of the Batch and a Markdown table of how many Games first cast each commander on each turn. For example, with the test fixture `test/fixtures/marwyn-decklist.txt` (Marwyn and 99 Forests, run with `--cards src/cardData/fixtures/oracle-cards-sample.jsonl`):
+
+```
+Seed: 42
+Games: 100
+Horizon: 6
+Player agent: heuristic
+Game logs: runs/marwyn-the-nurturer/seed-42
+
+| Commander | Turn 1 | Turn 2 | Turn 3 | Turn 4 | Turn 5 | Turn 6 | Not cast |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Marwyn, the Nurturer | 0 (0%) | 0 (0%) | 100 (100%) | 0 (0%) | 0 (0%) | 0 (0%) | 0 (0%) |
+```
+
+- `--games` is the number of Games in the Batch, 100 by default.
+- `--seed` is the Batch seed. Without it a random seed is chosen and printed. Game _n_ is seeded with the Batch seed plus _n_ − 1, and each Game log's `setup` event records its seed, so any single Game can be replayed with `--seed <its seed> --games 1`.
+- `--horizon` is the number of turns to play, six by default.
+- `--agent` picks the Player agent: `heuristic` (the default) plays a land and casts what it can afford each turn, the commander first; `scripted` passes every turn.
+- `--logs` is the folder for the Game logs, one JSON-lines file per Game (`game-001.jsonl`, …). By default they go to `runs/<commander>/seed-<seed>/`, which is gitignored and emptied first when the same commander and seed are played again. A folder given with `--logs` must be empty.
