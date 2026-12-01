@@ -165,22 +165,6 @@ Injected dependencies:
 
 Cross-folder CLI tests in `test/` run the real process against fixture Decklists.
 
-```mermaid
-flowchart LR
-    subgraph inScope[Tested: offline, always run]
-        fixtures[(Fixture Card cache)] --> seam[runBatch / CLI]
-        scripted[scriptedAgent] --> seam
-        fake[Fake LLM client] --> seam
-        recorded[Recorded translations] --> seam
-    end
-    subgraph outOfScope[Out of scope: never tested, not even opt-in]
-        llm[Live LLM calls<br/>Anthropic API]
-        scryfall[Live Scryfall API calls]
-    end
-    llm -.-x seam
-    scryfall -.-x seam
-```
-
 **Live LLM and Scryfall API tests are out of scope.** No test calls a live LLM or the Scryfall API, and there will be no opt-in, environment-gated or manual live test suite either. The code that talks to these services (the LLM client and `downloadCardCache`) stays a thin adapter behind an injected interface. Everything above it is tested with fakes and fixtures, and the adapters themselves are checked by running the tool, not by a test.
 
 ## Data on disk
