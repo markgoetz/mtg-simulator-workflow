@@ -58,12 +58,18 @@ Entry points sit outside the folders and hold no logic: `src/main.ts` (the `npm 
 
 ## Dependency direction
 
-Each module is grouped under the pipeline step it carries out. Arrows point from a module to the module it imports, and every arrow runs left to right, so the steps appear in dependency order rather than pipeline order: the modules for the first steps (Parse, Resolve) are the most depended on and sit at the right. To keep the diagram readable it shows the edges that define the architecture; the table after it lists every import.
+Each module is grouped under the pipeline step it carries out, with the steps in order from left to right. Arrows point from a module to the module it imports, so an arrow pointing left means a later step depends on an earlier one. Dependencies still never form a cycle. To keep the diagram readable it shows the edges that define the architecture; the table after it lists every import.
 
 ```mermaid
 flowchart LR
     cli["cli (drives every step)"]
 
+    subgraph parse["Parse"]
+        decklist
+    end
+    subgraph resolve["Resolve"]
+        cardData
+    end
     subgraph validate["Validate"]
         commanderRules
     end
@@ -74,32 +80,32 @@ flowchart LR
         gameView
         effectSchema["effectSchema (planned)"]
     end
-    subgraph report["Report"]
-        findings["findings (planned)"]
-    end
     subgraph record["Record"]
         gameLog
     end
-    subgraph resolve["Resolve"]
-        cardData
-    end
-    subgraph parse["Parse"]
-        decklist
+    subgraph report["Report"]
+        findings["findings (planned)"]
     end
 
+    %% Backward dependencies are written earlier <--> later so the layout keeps
+    %% the steps in pipeline order; linkStyle then drops the later end's arrowhead.
+    %% Link indices count every link above, including the invisible ~~~ one.
+    cli ~~~ decklist
     cli --> commanderRules
     cli --> batch
-    commanderRules --> cardData
+    decklist <--> cardData
+    cardData <--> commanderRules
+    cardData <--> gameView
     batch --> rulesEngine
     batch --> playerAgent
-    batch -.-> findings
     rulesEngine --> gameView
     playerAgent --> gameView
     rulesEngine -.-> effectSchema
     rulesEngine --> gameLog
-    findings -.-> gameLog
-    gameView --> cardData
-    cardData --> decklist
+    batch -.-> findings
+    gameLog <-.-> findings
+
+    linkStyle 3,4,5,13 marker-end:none
 ```
 
 Dotted edges and boxes are planned. Most folders also use the `CardData` and `Decklist` types; those edges are left out of the diagram and listed in the table.
