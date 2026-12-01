@@ -64,26 +64,26 @@ Each module is grouped under the pipeline step it carries out, with the steps in
 flowchart LR
     cli["cli (drives every step)"]
 
-    subgraph parse["Step 1 · Parse"]
+    subgraph parse["Parse"]
         decklist
     end
-    subgraph resolve["Step 2 · Resolve"]
+    subgraph resolve["Resolve"]
         cardData
     end
-    subgraph validate["Step 3 · Validate"]
+    subgraph validate["Validate"]
         commanderRules
     end
-    subgraph play["Step 4 · Play"]
+    subgraph play["Play"]
         batch
         rulesEngine
         playerAgent
         gameView
         effectSchema["effectSchema (planned)"]
     end
-    subgraph record["Step 5 · Record"]
+    subgraph record["Record"]
         gameLog
     end
-    subgraph report["Step 6 · Report"]
+    subgraph report["Report"]
         findings["findings (planned)"]
     end
 
