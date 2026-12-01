@@ -5,16 +5,16 @@ import type CommanderRuleError from "./CommanderRuleError.js";
 /** Keywords that let two commanders pair when both have the same one. */
 const SHARED_KEYWORDS = ["Partner", "Friends forever", "Character select", "Partner—Survivors", "Partner—Father & Son"];
 
-/** Symmetric: the order of the pair does not matter. */
-function isLegalPair([a, b]: readonly [CardData, CardData]): boolean {
-  if (SHARED_KEYWORDS.some((keyword) => hasKeyword(a, keyword) && hasKeyword(b, keyword))) return true;
-  if (partnerWithName(a) === b.name.toLowerCase() && partnerWithName(b) === a.name.toLowerCase()) return true;
+function isLegalPair({ first, second }: { first: CardData; second: CardData }): boolean {
+  if (SHARED_KEYWORDS.some((keyword) => hasKeyword(first, keyword) && hasKeyword(second, keyword))) return true;
+  if (partnerWithName(first) === second.name.toLowerCase() && partnerWithName(second) === first.name.toLowerCase())
+    return true;
   const background = ({ chooser, other }: { chooser: CardData; other: CardData }) =>
     hasKeyword(chooser, "Choose a Background") && /\bBackground\b/.test(other.typeLine);
-  if (background({ chooser: a, other: b }) || background({ chooser: b, other: a })) return true;
+  if (background({ chooser: first, other: second }) || background({ chooser: second, other: first })) return true;
   const doctor = ({ companion, other }: { companion: CardData; other: CardData }) =>
     hasKeyword(companion, "Doctor's companion") && /\bTime Lord Doctor\b/.test(other.typeLine);
-  return doctor({ companion: a, other: b }) || doctor({ companion: b, other: a });
+  return doctor({ companion: first, other: second }) || doctor({ companion: second, other: first });
 }
 
 /** What each commander offers for pairing, so the error can say why two cards do not match. */
@@ -33,7 +33,8 @@ function abilitiesOf(card: CardData): string[] {
 /** Only for two commanders that are both in the card cache; legality comes from card data, not the Decklist text. */
 export default function checkPartnerPairing(decklist: Decklist, commanders: CardData[]): CommanderRuleError[] {
   if (decklist.commanders.length !== 2 || commanders.length !== 2) return [];
-  if (isLegalPair(commanders as [CardData, CardData])) return [];
+  const [first, second] = commanders as [CardData, CardData];
+  if (isLegalPair({ first, second })) return [];
   return [
     {
       kind: "partnerPairing",
