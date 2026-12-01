@@ -3,7 +3,7 @@ import type { BatchConfig } from "./runBatch.js";
 /** The largest seed the shuffle's 32-bit state can hold. */
 export const MAX_SEED = 4294967295;
 
-/** One Game per seed: beyond this the Game seeds, and so the Games, would repeat. It is also the longest array allowed. */
+/** One Game per seed: beyond this the Game seeds, and so the Games, would repeat. */
 export const MAX_GAMES = MAX_SEED;
 
 /** Throws an Error with a user-facing message if the Batch configuration is unusable. */

@@ -66,6 +66,14 @@ describe("createCommanderCastTurnTally", () => {
     );
   });
 
+  it("refuses a Game log with a commander cast after its Horizon", () => {
+    const tally = createCommanderCastTurnTally();
+
+    expect(() => tally.add(gameLog(4, 2, [MARWYN], [[MARWYN, 3]]))).toThrow(
+      "Game 4 has Marwyn, the Nurturer first cast on turn 3, outside its Horizon of 2",
+    );
+  });
+
   it("refuses a Game log with different commanders as soon as it is added", () => {
     const tally = createCommanderCastTurnTally();
     tally.add(gameLog(1, 3, [MARWYN], []));

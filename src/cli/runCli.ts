@@ -74,7 +74,14 @@ export default function runCli(argv: string[]): string {
         cardCache,
         createPlayerAgent,
         onGameLog: (log) => {
-          writeGameLog(log);
+          try {
+            writeGameLog(log);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            throw new Error(`Game ${written + 1} was played, but its Game log could not be written: ${message}`, {
+              cause: error,
+            });
+          }
           written++;
           tally.add(log);
         },
@@ -83,7 +90,11 @@ export default function runCli(argv: string[]): string {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const games = written === 1 ? "1 Game" : `${written} Games`;
-    throw new Error(`${message}\nThe Game logs of the ${games} played before it are in ${directory}`, { cause: error });
+    const where =
+      written === 0
+        ? "No Game finished before it, so no Game logs were written"
+        : `The Game logs of the ${games} played before it are in ${directory}`;
+    throw new Error(`${message}\n${where}`, { cause: error });
   }
 
   const summary = [

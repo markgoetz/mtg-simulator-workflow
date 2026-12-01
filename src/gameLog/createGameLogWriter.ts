@@ -33,8 +33,12 @@ function makeDirectory(directory: string): void {
     mkdirSync(directory, { recursive: true });
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    if (code === "EEXIST" || code === "ENOTDIR")
+    if (code === "EEXIST")
       throw new Error(`The Game log directory ${directory} is a file, not a directory`, { cause: error });
+    if (code === "ENOTDIR")
+      throw new Error(`The Game log directory ${directory} cannot be created: a folder in its path is a file`, {
+        cause: error,
+      });
     throw error;
   }
 }

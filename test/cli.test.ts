@@ -258,7 +258,8 @@ describe("cli", () => {
 
       expect(status).toBe(1);
       expect(stderr).toContain("Game 1 of 3 (seed 1) failed: Cannot draw on turn");
-      expect(stderr).toContain(`The Game logs of the 0 Games played before it are in ${directory}`);
+      expect(stderr).toContain("No Game finished before it, so no Game logs were written");
+      expect(stderr).not.toContain(directory);
     });
   });
 });

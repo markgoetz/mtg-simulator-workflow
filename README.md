@@ -29,7 +29,7 @@ Game logs: batches/marwyn-decklist/seed-42
 ```
 
 - `--games` is the number of Games in the Batch, 100 by default.
-- `--seed` is the Batch seed. Without it a random seed is chosen and printed. Game _n_ is seeded with the Batch seed plus _n_ − 1, and each Game log's `setup` event records its seed, so any single Game can be replayed with `--seed <its seed> --games 1`.
+- `--seed` is the Batch seed. Without it a random seed is chosen and printed. Game _n_ is seeded with the Batch seed plus _n_ − 1, and each Game log's `setup` event records its seed, so any single Game can be replayed with `--seed <its seed> --games 1`. The replay's Game log has the same events except that its `setup` event says `gameNumber: 1`. Add `--logs <folder>` to keep it out of `batches/<decklist>/seed-<its seed>`, which a replay would otherwise empty.
 - `--horizon` is the number of turns to play, six by default.
 - `--agent` picks the Player agent: `heuristic` (the default) plays a land and casts what it can afford each turn, the commander first; `scripted` passes every turn.
 - `--logs` is the folder for the Game logs, one JSON-lines file per Game (`game-001.jsonl`, …). By default they go to `batches/<decklist>/seed-<seed>/`, named after the Decklist file without its extension; the folder is gitignored and emptied first when the same Decklist file and seed are played again, so give a new version of a deck its own file name to keep both sets of logs. A folder given with `--logs` must be empty.

@@ -106,6 +106,16 @@ describe("createGameLogWriter", () => {
     expect(existsSync(file)).toBe(true);
   });
 
+  it("fails clearly when a folder in the directory's path is a file", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "createGameLogWriter-")), "notes.txt");
+    writeFileSync(file, "");
+    const directory = join(file, "logs");
+
+    expect(() => createGameLogWriter({ directory, games: 1 })).toThrow(
+      `The Game log directory ${directory} cannot be created: a folder in its path is a file`,
+    );
+  });
+
   it("fails clearly on a Game log with no setup event", () => {
     const write = createGameLogWriter({ directory: freshDirectory(), games: 1 });
 

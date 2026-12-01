@@ -56,9 +56,13 @@ export default function createCommanderCastTurnTally(): CommanderCastTurnTally {
         counts = setup.commanders.map(() => ({ castOnTurn: Array<number>(setup.horizon).fill(0), notCast: 0 }));
       } else checkComparable({ first, setup });
 
-      commanderCastTurns(log).forEach(({ turn }, index) => {
+      commanderCastTurns(log).forEach(({ commander, turn }, index) => {
         const count = counts[index]!;
         if (turn === undefined) count.notCast++;
+        else if (turn < 1 || turn > setup.horizon)
+          throw new Error(
+            `Game ${setup.gameNumber} has ${commander} first cast on turn ${turn}, outside its Horizon of ${setup.horizon}`,
+          );
         else count.castOnTurn[turn - 1]!++;
       });
       games++;
