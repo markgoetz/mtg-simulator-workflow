@@ -50,6 +50,7 @@ Coding standards for this repo. `/code-review` checks changes against this docum
 ## Testing
 
 - Tests use Vitest (`npm test`) and never touch the network.
+- **No live tests.** No test, opt-in or otherwise, calls a real network service or LLM. Replace the dependency with an injected fake or recorded responses instead.
 - Test behaviour through public interfaces (seams), not internals. Agree the seams before writing tests; see the `tdd` skill.
 - Expected values come from known literals or worked examples, never from recomputing the code's logic.
 - Fixtures live in a `fixtures/` folder beside the tests that use them (top-level `test/fixtures/` for the cross-folder CLI tests).
