@@ -16,6 +16,12 @@ export interface BatchDeps {
   playerAgent: PlayerAgent;
 }
 
+export interface RunBatchOptions {
+  decklist: Decklist;
+  config: BatchConfig;
+  deps: BatchDeps;
+}
+
 export interface BatchResult {
   gameLogs: GameLog[];
 }
@@ -32,7 +38,7 @@ const perform: Record<Exclude<Action["type"], "pass">, (game: Game, card: string
 };
 
 /** Plays the Batch of Games of a Decklist and returns their Game logs. One Game, for now. */
-export default function runBatch(decklist: Decklist, config: BatchConfig, deps: BatchDeps): BatchResult {
+export default function runBatch({ decklist, config, deps }: RunBatchOptions): BatchResult {
   validateBatchConfig(config);
   const { commanders, cards } = resolveDecklist(decklist, deps.cardCache);
   const library: CardData[] = cards.flatMap(({ cardData, quantity }) => Array<CardData>(quantity).fill(cardData));

@@ -13,6 +13,7 @@ import type Permanent from "./Permanent.js";
 import shuffle from "./shuffle.js";
 
 const PERMANENT_TYPES = ["Creature", "Artifact", "Enchantment", "Planeswalker", "Battle"];
+const isCreature = (card: CardData) => hasType(card, "Creature");
 
 export interface GameOptions {
   commanders: CardData[];
@@ -24,6 +25,14 @@ export interface GameOptions {
 }
 
 type ActionType = "play-land" | "cast" | "attack" | "activate";
+
+interface PermanentQuery {
+  action: ActionType;
+  name: string;
+  allowed: (card: CardData) => boolean;
+  /** How to describe an allowed permanent in a rejection, such as "a creature". */
+  required: string;
+}
 
 /** One goldfish Game: the zones and turn structure. It decides what is allowed, not what to do. */
 export default class Game {
@@ -81,10 +90,11 @@ export default class Game {
 
   /** Plays a land from hand: one a turn, tapped if it says so. */
   playLand(name: string): void {
+    const reject = (reason: string) => this.reject({ action: "play-land", card: name, reason });
     const card = this.cardInHand(name);
-    if (typeof card === "string") return this.reject("play-land", name, card);
-    if (!hasType(card, "Land")) return this.reject("play-land", name, `${name} is not a land`);
-    if (this.landPlayed) return this.reject("play-land", name, "a land was already played this turn");
+    if (typeof card === "string") return reject(card);
+    if (!hasType(card, "Land")) return reject(`${name} is not a land`);
+    if (this.landPlayed) return reject("a land was already played this turn");
     this.landPlayed = true;
     this.hand.remove(card);
     const tapped = entersTapped(card);
@@ -97,18 +107,19 @@ export default class Game {
    * A commander costs {2} more for each previous cast (commander tax). Card effects are not resolved yet.
    */
   cast(name: string): void {
+    const reject = (reason: string) => this.reject({ action: "cast", card: name, reason });
     const fromHand = this.hand.cards.find((c) => c.name === name);
     const card = fromHand ?? this.commandZone.find(name);
-    if (!card) return this.reject("cast", name, `${name} is not in hand or the command zone`);
-    if (hasType(card, "Land")) return this.reject("cast", name, `${name} is a land, so it is played rather than cast`);
+    if (!card) return reject(`${name} is not in hand or the command zone`);
+    if (hasType(card, "Land")) return reject(`${name} is a land, so it is played rather than cast`);
     const manaCost = card.faces[0]?.manaCost ?? card.manaCost;
-    if (manaCost === "") return this.reject("cast", name, `${name} has no mana cost`);
+    if (manaCost === "") return reject(`${name} has no mana cost`);
     const tax = fromHand ? 0 : this.commandZone.tax(card);
-    const cost = parseManaCost(manaCost, name);
+    const cost = parseManaCost({ manaCost, cardName: name });
     cost.generic += tax;
-    const payments = payWithLands(cost, this.battlefield, this.commanderColours);
+    const payments = payWithLands({ cost, battlefield: this.battlefield, commanderColours: this.commanderColours });
     const taxText = tax > 0 ? ` plus {${tax}} commander tax` : "";
-    if (!payments) return this.reject("cast", name, `cannot pay ${manaCost}${taxText}`);
+    if (!payments) return reject(`cannot pay ${manaCost}${taxText}`);
 
     const { recorder } = this.options;
     for (const { source, mana } of payments) {
@@ -126,7 +137,7 @@ export default class Game {
 
   /** Attacks with a creature, tapping it. A creature that entered this turn cannot. */
   attack(name: string): void {
-    const permanent = this.untappedPermanent("attack", name, (card) => hasType(card, "Creature"), "a creature");
+    const permanent = this.untappedPermanent({ action: "attack", name, allowed: isCreature, required: "a creature" });
     if (!permanent) return;
     permanent.tapped = true;
     this.options.recorder.record({ type: "attack", turn: this.turn, card: name });
@@ -134,7 +145,7 @@ export default class Game {
 
   /** Uses a permanent's tap ability, tapping it; the ability has no effect yet. A creature that entered this turn cannot. */
   activate(name: string): void {
-    const permanent = this.untappedPermanent("activate", name, () => true, "");
+    const permanent = this.untappedPermanent({ action: "activate", name, allowed: () => true, required: "" });
     if (!permanent) return;
     permanent.tapped = true;
     this.options.recorder.record({ type: "activate", turn: this.turn, card: name });
@@ -154,30 +165,26 @@ export default class Game {
   }
 
   private isSick(permanent: Permanent): boolean {
-    return permanent.enteredTurn === this.turn && hasType(permanent.card, "Creature");
+    return permanent.enteredTurn === this.turn && isCreature(permanent.card);
   }
 
   /** Finds a permanent that may tap now, or records why none can. */
-  private untappedPermanent(
-    action: ActionType,
-    name: string,
-    allowed: (card: CardData) => boolean,
-    required: string,
-  ): Permanent | undefined {
+  private untappedPermanent({ action, name, allowed, required }: PermanentQuery): Permanent | undefined {
+    const reject = (reason: string) => void this.reject({ action, card: name, reason });
     const named = this.battlefield.filter((p) => p.card.name === name);
-    if (named.length === 0) return void this.reject(action, name, `${name} is not on the battlefield`);
-    if (!named.every((p) => allowed(p.card))) return void this.reject(action, name, `${name} is not ${required}`);
+    if (named.length === 0) return reject(`${name} is not on the battlefield`);
+    if (!named.every((p) => allowed(p.card))) return reject(`${name} is not ${required}`);
     const ready = named.find((p) => !p.tapped && !this.isSick(p));
     if (ready) return ready;
     const reason = named.some((p) => !p.tapped) ? `${name} has summoning sickness` : `${name} is tapped`;
-    return void this.reject(action, name, reason);
+    return reject(reason);
   }
 
   private cardInHand(name: string): CardData | string {
     return this.hand.cards.find((card) => card.name === name) ?? `${name} is not in hand`;
   }
 
-  private reject(action: ActionType, card: string, reason: string): void {
+  private reject({ action, card, reason }: { action: ActionType; card: string; reason: string }): void {
     this.options.recorder.record({ type: "illegal-action", turn: this.turn, action, card, reason });
   }
 

@@ -5,15 +5,16 @@ import type CommanderRuleError from "./CommanderRuleError.js";
 /** Keywords that let two commanders pair when both have the same one. */
 const SHARED_KEYWORDS = ["Partner", "Friends forever", "Character select", "Partner—Survivors", "Partner—Father & Son"];
 
-function isLegalPair(a: CardData, b: CardData): boolean {
+/** Symmetric: the order of the pair does not matter. */
+function isLegalPair([a, b]: readonly [CardData, CardData]): boolean {
   if (SHARED_KEYWORDS.some((keyword) => hasKeyword(a, keyword) && hasKeyword(b, keyword))) return true;
   if (partnerWithName(a) === b.name.toLowerCase() && partnerWithName(b) === a.name.toLowerCase()) return true;
-  const background = (chooser: CardData, other: CardData) =>
+  const background = ({ chooser, other }: { chooser: CardData; other: CardData }) =>
     hasKeyword(chooser, "Choose a Background") && /\bBackground\b/.test(other.typeLine);
-  if (background(a, b) || background(b, a)) return true;
-  const doctor = (companion: CardData, other: CardData) =>
+  if (background({ chooser: a, other: b }) || background({ chooser: b, other: a })) return true;
+  const doctor = ({ companion, other }: { companion: CardData; other: CardData }) =>
     hasKeyword(companion, "Doctor's companion") && /\bTime Lord Doctor\b/.test(other.typeLine);
-  return doctor(a, b) || doctor(b, a);
+  return doctor({ companion: a, other: b }) || doctor({ companion: b, other: a });
 }
 
 /** What each commander offers for pairing, so the error can say why two cards do not match. */
@@ -32,8 +33,7 @@ function abilitiesOf(card: CardData): string[] {
 /** Only for two commanders that are both in the card cache; legality comes from card data, not the Decklist text. */
 export default function checkPartnerPairing(decklist: Decklist, commanders: CardData[]): CommanderRuleError[] {
   if (decklist.commanders.length !== 2 || commanders.length !== 2) return [];
-  const [a, b] = commanders as [CardData, CardData];
-  if (isLegalPair(a, b)) return [];
+  if (isLegalPair(commanders as [CardData, CardData])) return [];
   return [
     {
       kind: "partnerPairing",

@@ -40,11 +40,11 @@ function shuffleOf(log: GameLog): string[] {
 }
 
 function playGame(config: { seed?: number; horizon?: number } = {}) {
-  const { gameLogs } = runBatch(
+  const { gameLogs } = runBatch({
     decklist,
-    { seed: 1, horizon: 6, ...config },
-    { cardCache, playerAgent: scriptedAgent() },
-  );
+    config: { seed: 1, horizon: 6, ...config },
+    deps: { cardCache, playerAgent: scriptedAgent() },
+  });
   return gameLogs[0]!;
 }
 
@@ -136,7 +136,7 @@ describe("runBatch", () => {
       },
     };
 
-    runBatch(decklist, { seed: 1, horizon: 3 }, { cardCache, playerAgent });
+    runBatch({ decklist, config: { seed: 1, horizon: 3 }, deps: { cardCache, playerAgent } });
 
     expect(views.map((v) => [v.turn, v.horizon, v.hand.length, v.commandZone.length, v.librarySize])).toEqual([
       [1, 3, 8, 1, 7],
@@ -147,11 +147,11 @@ describe("runBatch", () => {
 
   describe("London mulligan", () => {
     function playWithMulligans(mulligans: number) {
-      const { gameLogs } = runBatch(
+      const { gameLogs } = runBatch({
         decklist,
-        { seed: 1, horizon: 2 },
-        { cardCache, playerAgent: scriptedAgent([], { mulligans }) },
-      );
+        config: { seed: 1, horizon: 2 },
+        deps: { cardCache, playerAgent: scriptedAgent([], { mulligans }) },
+      });
       return gameLogs[0]!;
     }
     const opening = (log: GameLog) => log.events.filter((e) => e.turn === 0).map((e) => e.type);
@@ -213,7 +213,7 @@ describe("runBatch", () => {
         },
       };
 
-      runBatch(decklist, { seed: 1, horizon: 1 }, { cardCache, playerAgent });
+      runBatch({ decklist, config: { seed: 1, horizon: 1 }, deps: { cardCache, playerAgent } });
 
       // 7 drawn, 2 bottomed, then the turn 1 draw.
       expect(views[0]).toMatchObject({ turn: 1, librarySize: 15 - 6 });
@@ -234,7 +234,7 @@ describe("runBatch", () => {
         },
       };
 
-      runBatch(decklist, { seed: 1, horizon: 1 }, { cardCache, playerAgent });
+      runBatch({ decklist, config: { seed: 1, horizon: 1 }, deps: { cardCache, playerAgent } });
 
       expect(seen).toEqual([0, 1, 2]);
     });
@@ -249,7 +249,11 @@ describe("runBatch turn rules", () => {
 
   /** Plays the rules-fixture deck with a scripted Player agent; returns the rules engine events, minus turn bookkeeping. */
   function play(seed: number, horizon: number, actions: Action[]) {
-    const { gameLogs } = runBatch(rulesDecklist, { seed, horizon }, { cardCache, playerAgent: scriptedAgent(actions) });
+    const { gameLogs } = runBatch({
+      decklist: rulesDecklist,
+      config: { seed, horizon },
+      deps: { cardCache, playerAgent: scriptedAgent(actions) },
+    });
     const bookkeeping = ["setup", "shuffle", "draw", "keep", "turn-start", "turn-end", "decision", "pass"];
     return gameLogs[0]!.events.filter((e) => !bookkeeping.includes(e.type));
   }
@@ -387,11 +391,11 @@ describe("runBatch turn rules", () => {
   });
 
   it("logs each Player agent decision before the rules engine events it causes", () => {
-    const { gameLogs } = runBatch(
-      rulesDecklist,
-      { seed: 14, horizon: 1 },
-      { cardCache, playerAgent: scriptedAgent([{ type: "play-land", card: "Forest" }]) },
-    );
+    const { gameLogs } = runBatch({
+      decklist: rulesDecklist,
+      config: { seed: 14, horizon: 1 },
+      deps: { cardCache, playerAgent: scriptedAgent([{ type: "play-land", card: "Forest" }]) },
+    });
 
     const turn = gameLogs[0]!.events.filter((e) => e.turn === 1).map((e) => e.type);
     expect(turn).toEqual(["turn-start", "draw", "decision", "play-land", "pass", "turn-end"]);
@@ -415,7 +419,7 @@ describe("runBatch turn rules", () => {
       },
     };
 
-    runBatch(rulesDecklist, { seed: 14, horizon: 2 }, { cardCache, playerAgent });
+    runBatch({ decklist: rulesDecklist, config: { seed: 14, horizon: 2 }, deps: { cardCache, playerAgent } });
 
     const seen = views.map((v) => [v.landPlayed, v.battlefield.map((p) => [p.card.name, p.tapped, p.summoningSick])]);
     expect(seen).toEqual([
@@ -458,7 +462,11 @@ describe("runBatch commanders", () => {
         return agent.chooseAction(view);
       },
     };
-    const { gameLogs } = runBatch(commanderDecklist, { seed, horizon }, { cardCache, playerAgent });
+    const { gameLogs } = runBatch({
+      decklist: commanderDecklist,
+      config: { seed, horizon },
+      deps: { cardCache, playerAgent },
+    });
     return { log: gameLogs[0]!, views };
   }
 
@@ -505,7 +513,11 @@ describe("runBatch commanders", () => {
       },
     };
 
-    const { gameLogs } = runBatch(partners, { seed: 1, horizon: 1 }, { cardCache, playerAgent });
+    const { gameLogs } = runBatch({
+      decklist: partners,
+      config: { seed: 1, horizon: 1 },
+      deps: { cardCache, playerAgent },
+    });
 
     expect(gameLogs[0]!.events[0]).toMatchObject({ commanders: ["Thrasios, Triton Hero", "Tymna the Weaver"] });
     expect(views[0]!.commandZone.map((c) => [c.card.name, c.tax])).toEqual([
