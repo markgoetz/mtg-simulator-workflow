@@ -18,7 +18,7 @@ function parseInteger({ option, text, rule, min, max }: IntegerOption): number {
 }
 
 /** Reads --seed and --horizon. A missing seed is chosen at random; the Game log records it. */
-export default function parseBatchOptions(options: { seed?: string; horizon?: string }): BatchConfig {
+export default function parseBatchOptions(options: { seed?: string; horizon?: string }): Omit<BatchConfig, "games"> {
   return {
     seed:
       options.seed === undefined

@@ -27,7 +27,7 @@ export default function runCli(argv: string[]): string {
   });
   const [path] = positionals;
   const batch = parseBatchOptions(values);
-  const playerAgent = parsePlayerAgentOption(values.agent);
+  const createPlayerAgent = parsePlayerAgentOption(values.agent);
   if (!path)
     throw new Error(
       "Usage: decklist <decklist-file> [--commander <name>]... [--cards <card-cache-file>] [--seed <n>] [--horizon <n>] [--agent heuristic|scripted]",
@@ -48,9 +48,13 @@ export default function runCli(argv: string[]): string {
   if (errors.length > 0) {
     throw new Error(`The Decklist is not valid for Commander:\n\n${formatErrorsAsMarkdownTable(errors)}`);
   }
-  // No effect translations yet (the LLM effect translator is #9), so every card is played without an effect.
-  const effectTranslator = recordedTranslator({});
-  const { gameLogs } = runBatch({ decklist, config: batch, deps: { cardCache, playerAgent, effectTranslator } });
+  const { gameLogs } = runBatch({
+    decklist,
+    // One Game until --games arrives (#6, step 4).
+    config: { ...batch, games: 1 },
+    // No effect translations yet (the LLM effect translator is #9), so every card is played without an effect.
+    deps: { cardCache, createPlayerAgent, effectTranslator: recordedTranslator({}) },
+  });
   const log = gameLogs[0]!;
   const castTurns = commanderCastTurns(log).map(({ commander, turn }) =>
     turn === undefined ? `${commander}: not cast` : `${commander}: cast on turn ${turn}`,
