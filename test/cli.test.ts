@@ -1,33 +1,47 @@
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const cli = fileURLToPath(new URL("../src/main.ts", import.meta.url));
+const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
 const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 const cards = fileURLToPath(new URL("../src/cardData/fixtures/oracle-cards-sample.jsonl", import.meta.url));
 
-/** The Game log lines: stdout holds the Game log, a blank line, then the turn each commander was cast. */
-const logLines = (stdout: string): string[] => stdout.split("\n\n")[0]!.split("\n");
+/** Runs the CLI in a fresh working directory, so the default Game log directory lands there. */
+const run = (...args: string[]) => runIn(mkdtempSync(join(tmpdir(), "cli-")), ...args);
 
-function events(stdout: string): Record<string, unknown>[] {
-  return logLines(stdout).map((line) => JSON.parse(line));
-}
-
-/** The turns the Game log starts, in order. */
-const turnsPlayed = (stdout: string): unknown[] =>
-  events(stdout)
-    .filter((e) => e.type === "turn-start")
-    .map((e) => e.turn);
-
-function run(...args: string[]) {
-  const result = spawnSync(process.execPath, ["--import", "tsx", cli, ...args], { encoding: "utf8" });
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+/** Runs the CLI in the given working directory. */
+function runIn(cwd: string, ...args: string[]) {
+  const result = spawnSync(process.execPath, ["--import", tsx, cli, ...args], { cwd, encoding: "utf8" });
+  const { stdout } = result;
+  /** stdout is the Batch summary ("Name: value" lines), a blank line, then the distribution table. */
+  const summary = Object.fromEntries(
+    stdout
+      .split("\n\n")[0]!
+      .split("\n")
+      .map((line) => line.split(": ") as [string, string]),
+  );
+  const table = stdout.split("\n\n")[1]?.trimEnd().split("\n") ?? [];
+  const logs = summary["Game logs"] === undefined ? "" : join(cwd, summary["Game logs"]);
+  /** The Game log files, in Game order, each as its list of events. */
+  const gameLogs = () =>
+    readdirSync(logs).map((file) =>
+      readFileSync(join(logs, file), "utf8")
+        .trimEnd()
+        .split("\n")
+        .map((line) => JSON.parse(line) as Record<string, unknown>),
+    );
+  return { status: result.status, stdout, stderr: result.stderr, summary, table, logs, gameLogs };
 }
 
 describe("cli", () => {
-  it("plays a Game for a Decklist file, taking the commander and library from it", () => {
-    const { status, stdout } = run(fixture("sample-decklist.txt"), "--cards", cards);
-    const [setup, shuffle] = events(stdout);
+  it("plays a Batch for a Decklist file, taking the commander and library from it", () => {
+    const { status, gameLogs } = run(fixture("sample-decklist.txt"), "--cards", cards, "--games", "1");
+    const [setup, shuffle] = gameLogs()[0]!;
 
     expect(status).toBe(0);
     expect(setup).toMatchObject({ type: "setup", commanders: ["Atraxa, Praetors' Voice"] });
@@ -35,8 +49,8 @@ describe("cli", () => {
   });
 
   it("reads the commander from the end of a Moxfield export", () => {
-    const { status, stdout } = run(fixture("moxfield-decklist.txt"), "--cards", cards);
-    const [setup, shuffle] = events(stdout);
+    const { status, gameLogs } = run(fixture("moxfield-decklist.txt"), "--cards", cards, "--games", "1");
+    const [setup, shuffle] = gameLogs()[0]!;
 
     expect(status).toBe(0);
     expect(setup).toMatchObject({ commanders: ["Atraxa, Praetors' Voice"] });
@@ -75,46 +89,86 @@ describe("cli", () => {
     expect(stderr).toMatch(/commander/i);
   });
 
-  describe("choosing the Game", () => {
+  describe("choosing the Batch", () => {
     const play = (...extra: string[]) => run(fixture("sample-decklist.txt"), "--cards", cards, ...extra);
-
-    it("plays one Game to the default Horizon of 6 and prints the Game log as JSON lines", () => {
-      const { status, stdout } = play("--seed", "1");
-
-      expect(status).toBe(0);
-      expect(logLines(stdout)[0]).toBe(
-        `{"seq":0,"type":"setup","turn":0,"commanders":["Atraxa, Praetors' Voice"],"seed":1,"gameNumber":1,"horizon":6}`,
-      );
-      expect(turnsPlayed(stdout)).toEqual([1, 2, 3, 4, 5, 6]);
-      expect(events(stdout).at(-1)).toMatchObject({ type: "turn-end", turn: 6 });
-    });
-
-    it("prints the turn the commander was cast after the Game log, or that it was not cast", () => {
-      const { stdout } = play("--seed", "1");
-
-      // Atraxa needs {G}{W}{U}{B}, and the sample Decklist's lands are all Forests.
-      expect(stdout.split("\n\n")[1]).toBe("Atraxa, Praetors' Voice: not cast\n");
-    });
-
     // Every hand is seven Forests: the heuristic Player agent mulligans twice, keeps, and has the three
     // Forests for Marwyn's {2}{G} on turn 3.
-    it("plays the Game with the heuristic Player agent, casting the commander once it can pay for it", () => {
-      const { status, stdout } = run(fixture("marwyn-decklist.txt"), "--cards", cards, "--seed", "1");
+    const playMarwyn = (...extra: string[]) => run(fixture("marwyn-decklist.txt"), "--cards", cards, ...extra);
+
+    it("plays 100 Games to the default Horizon of 6, writing their Game logs under runs/<commander>/seed-<seed>", () => {
+      const { status, summary, logs, gameLogs } = play("--seed", "1");
 
       expect(status).toBe(0);
-      expect(events(stdout).filter((e) => e.type === "mulligan")).toHaveLength(2);
-      expect(stdout.split("\n\n")[1]).toBe("Marwyn, the Nurturer: cast on turn 3\n");
+      expect(summary).toMatchObject({ Seed: "1", Games: "100", Horizon: "6", "Player agent": "heuristic" });
+      expect(summary["Game logs"]).toBe(join("runs", "atraxa-praetors-voice", "seed-1"));
+      expect(readdirSync(logs)).toHaveLength(100);
+      expect(gameLogs()[0]![0]).toEqual({
+        seq: 0,
+        type: "setup",
+        turn: 0,
+        commanders: ["Atraxa, Praetors' Voice"],
+        seed: 1,
+        gameNumber: 1,
+        horizon: 6,
+      });
+      expect(gameLogs()[0]!.at(-1)).toMatchObject({ type: "turn-end", turn: 6 });
+    });
+
+    it("prints the commander cast turn distribution across the Games", () => {
+      // Atraxa needs {G}{W}{U}{B}, and the sample Decklist's lands are all Forests.
+      expect(play("--seed", "1", "--games", "3", "--horizon", "2").table).toEqual([
+        "| Commander | Turn 1 | Turn 2 | Not cast |",
+        "| --- | --- | --- | --- |",
+        "| Atraxa, Praetors' Voice | 0 (0%) | 0 (0%) | 3 (100%) |",
+      ]);
+      expect(playMarwyn("--seed", "1", "--games", "4", "--horizon", "3").table.at(-1)).toBe(
+        "| Marwyn, the Nurturer | 0 (0%) | 0 (0%) | 4 (100%) | 0 (0%) |",
+      );
+    });
+
+    it("plays the Games with the heuristic Player agent, which mulligans a hand of only lands", () => {
+      const { gameLogs } = playMarwyn("--seed", "1", "--games", "1");
+
+      expect(gameLogs()[0]!.filter((e) => e.type === "mulligan")).toHaveLength(2);
+    });
+
+    it("writes the Game logs to the directory given by --logs", () => {
+      const directory = join(mkdtempSync(join(tmpdir(), "cli-logs-")), "atraxa");
+      const { summary } = play("--seed", "1", "--games", "2", "--logs", directory);
+
+      expect(summary["Game logs"]).toBe(directory);
+      expect(readdirSync(directory)).toEqual(["game-001.jsonl", "game-002.jsonl"]);
     });
 
     it("plays to the Horizon given by --horizon", () => {
-      expect(turnsPlayed(play("--seed", "1", "--horizon", "2").stdout)).toEqual([1, 2]);
+      const turnsPlayed = play("--seed", "1", "--games", "1", "--horizon", "2")
+        .gameLogs()[0]!
+        .filter((e) => e.type === "turn-start")
+        .map((e) => e.turn);
+
+      expect(turnsPlayed).toEqual([1, 2]);
     });
 
-    it("prints the same Game log for the same seed and a different shuffle for a different seed", () => {
-      const shuffle = (seed: string) => logLines(play("--seed", seed).stdout)[1];
+    it("reproduces the same Games and distribution for the same seed with the heuristic Player agent", () => {
+      const first = playMarwyn("--seed", "5", "--games", "5");
+      const second = playMarwyn("--seed", "5", "--games", "5");
 
-      expect(shuffle("5")).toBe(shuffle("5"));
-      expect(shuffle("5")).not.toBe(shuffle("6"));
+      expect(second.gameLogs()).toEqual(first.gameLogs());
+      expect(second.table).toEqual(first.table);
+      // The Marwyn deck is all Forests, so a different shuffle shows only in a deck of different cards.
+      const shuffle = (seed: string) => play("--seed", seed, "--games", "1", "--horizon", "1").gameLogs()[0]![1];
+      expect(shuffle("6")).not.toEqual(shuffle("5"));
+    });
+
+    it("chooses and prints a seed when --seed is not given, which replays the same Games", () => {
+      const first = play("--games", "2", "--horizon", "2");
+      const seed = first.summary.Seed!;
+
+      expect(first.status).toBe(0);
+      expect(Number(seed)).toBeGreaterThanOrEqual(0);
+      expect(Number(seed)).toBeLessThanOrEqual(4294967295);
+      expect(first.summary["Game logs"]).toBe(join("runs", "atraxa-praetors-voice", `seed-${seed}`));
+      expect(play("--seed", seed, "--games", "2", "--horizon", "2").gameLogs()).toEqual(first.gameLogs());
     });
 
     it("still refuses an invalid Decklist", () => {
@@ -139,15 +193,51 @@ describe("cli", () => {
       expect(stderr).toContain(`--horizon must be a positive integer, got "${horizon}"`);
     });
 
-    it("plays a Game with a randomly chosen seed, written in the Game log, when --seed is not given", () => {
-      const { status, stdout } = play("--horizon", "2");
-      const [setup] = events(stdout);
+    it.each(["0", "abc"])("rejects the number of Games %s, naming the option", (games) => {
+      const { status, stderr } = play("--seed", "1", `--games=${games}`);
 
-      expect(status).toBe(0);
-      expect(turnsPlayed(stdout)).toEqual([1, 2]);
-      expect(Number.isInteger(setup?.seed)).toBe(true);
-      expect(setup?.seed).toBeGreaterThanOrEqual(0);
-      expect(setup?.seed).toBeLessThanOrEqual(4294967295);
+      expect(status).toBe(1);
+      expect(stderr).toContain(`--games must be an integer from 1 to 4294967295, got "${games}"`);
+    });
+
+    it("starts the default Game log directory from scratch when the same commander and seed are played again", () => {
+      const cwd = mkdtempSync(join(tmpdir(), "cli-"));
+      runIn(cwd, fixture("sample-decklist.txt"), "--cards", cards, "--seed", "1", "--games", "3", "--horizon", "1");
+
+      const second = runIn(
+        cwd,
+        fixture("sample-decklist.txt"),
+        "--cards",
+        cards,
+        "--seed",
+        "1",
+        "--games",
+        "2",
+        "--horizon",
+        "1",
+      );
+
+      expect(second.status).toBe(0);
+      expect(readdirSync(second.logs)).toEqual(["game-001.jsonl", "game-002.jsonl"]);
+    });
+
+    it("keeps Batches of different commanders with the same seed apart", () => {
+      const cwd = mkdtempSync(join(tmpdir(), "cli-"));
+      runIn(cwd, fixture("sample-decklist.txt"), "--cards", cards, "--seed", "1", "--games", "1", "--horizon", "1");
+      runIn(cwd, fixture("marwyn-decklist.txt"), "--cards", cards, "--seed", "1", "--games", "1", "--horizon", "1");
+
+      expect(readdirSync(join(cwd, "runs"))).toEqual(["atraxa-praetors-voice", "marwyn-the-nurturer"]);
+      expect(readdirSync(join(cwd, "runs", "marwyn-the-nurturer"))).toEqual(["seed-1"]);
+    });
+
+    it("refuses to write into a Game log directory given by --logs that already holds files", () => {
+      const directory = mkdtempSync(join(tmpdir(), "cli-logs-"));
+      play("--seed", "1", "--games", "1", "--logs", directory);
+
+      const { status, stderr } = play("--seed", "1", "--games", "1", "--logs", directory);
+
+      expect(status).toBe(1);
+      expect(stderr).toContain(`The Game log directory ${directory} is not empty`);
     });
   });
 });
