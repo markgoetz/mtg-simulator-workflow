@@ -28,6 +28,10 @@ _Avoid_: Deck file, list
 A card that leads the deck and starts in the command zone. A decklist has one or two.
 _Avoid_: General, co-commander, second commander
 
+**Commander tax**:
+The extra {2} generic mana a commander costs for each time it has been cast from the command zone before. It is counted per commander and kept when the commander returns to the command zone.
+_Avoid_: General tax, recast cost
+
 **Partner**:
 The ability that lets a decklist have two commanders. Which pairings are legal is decided from card data, not from the decklist text.
 _Avoid_: Dual commander, pair

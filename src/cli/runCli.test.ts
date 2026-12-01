@@ -8,7 +8,13 @@ import runCli from "./runCli.js";
 const CARDS = fileURLToPath(new URL("../cardData/fixtures/oracle-cards-sample.jsonl", import.meta.url));
 const DECKLIST = ["1 Sol Ring", "98 Forest", "", "1 Atraxa, Praetors' Voice"].join("\n");
 
-const events = (out: string): Record<string, unknown>[] => out.split("\n").map((line) => JSON.parse(line));
+/** The Game log is printed first, then a blank line and the turn each commander was cast. */
+const events = (out: string): Record<string, unknown>[] =>
+  out
+    .split("\n\n")[0]!
+    .split("\n")
+    .map((line) => JSON.parse(line));
+const castTurns = (out: string): string[] => out.split("\n\n")[1]!.split("\n");
 
 describe("runCli decklist file location", () => {
   it("reads the Decklist from the path as given", () => {
@@ -39,6 +45,8 @@ describe("runCli decklist file location", () => {
     const [setup, shuffle] = events(out);
     expect(setup).toMatchObject({ commanders: ["Tymna the Weaver", "Thrasios, Triton Hero"] });
     expect(shuffle?.library).toHaveLength(98);
+    // The CLI's Player agent passes every turn for now.
+    expect(castTurns(out)).toEqual(["Tymna the Weaver: not cast", "Thrasios, Triton Hero: not cast"]);
   });
 
   it("lets --commander replace the Commander section", () => {

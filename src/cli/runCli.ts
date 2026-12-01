@@ -4,11 +4,14 @@ import { runBatch } from "../batch/index.js";
 import { DEFAULT_CACHE_PATH, loadCardCache, resolveDecklist } from "../cardData/index.js";
 import { formatErrorsAsMarkdownTable, validateCommanderRules } from "../commanderRules/index.js";
 import { parseDecklist } from "../decklist/index.js";
+import { commanderCastTurns } from "../findings/index.js";
 import { formatGameLog } from "../gameLog/index.js";
 import { scriptedAgent } from "../playerAgent/index.js";
 import parseBatchOptions from "./parseBatchOptions.js";
 
-/** Runs the CLI and returns what to print. Throws an Error with a user-facing message on failure. */
+/**
+ * Runs the CLI and returns what to print: the Game log, a blank line, then the turn each commander was cast.
+ * Throws an Error with a user-facing message on failure. */
 export default function runCli(argv: string[]): string {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -43,5 +46,9 @@ export default function runCli(argv: string[]): string {
     throw new Error(`The Decklist is not valid for Commander:\n\n${formatErrorsAsMarkdownTable(errors)}`);
   }
   const { gameLogs } = runBatch(decklist, batch, { cardCache, playerAgent: scriptedAgent() });
-  return formatGameLog(gameLogs[0]!);
+  const log = gameLogs[0]!;
+  const castTurns = commanderCastTurns(log).map(({ commander, turn }) =>
+    turn === undefined ? `${commander}: not cast` : `${commander}: cast on turn ${turn}`,
+  );
+  return [formatGameLog(log), "", ...castTurns].join("\n");
 }

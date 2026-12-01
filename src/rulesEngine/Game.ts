@@ -1,14 +1,14 @@
 import type { CardData } from "../cardData/index.js";
 import type { GameLogRecorder } from "../gameLog/index.js";
 import type { GameView } from "../gameView/index.js";
+import CommandZone from "./CommandZone.js";
 import createRandom from "./createRandom.js";
 import entersTapped from "./entersTapped.js";
 import Hand from "./Hand.js";
 import hasType from "./hasType.js";
-import landMana from "./landMana.js";
 import type OpeningHandChooser from "./OpeningHandChooser.js";
 import parseManaCost from "./parseManaCost.js";
-import payManaCost from "./payManaCost.js";
+import payWithLands from "./payWithLands.js";
 import type Permanent from "./Permanent.js";
 import shuffle from "./shuffle.js";
 
@@ -30,6 +30,7 @@ export default class Game {
   private turn = 0;
   private readonly library: CardData[];
   private readonly hand: Hand;
+  private readonly commandZone: CommandZone;
   private battlefield: Permanent[] = [];
   private landPlayed = false;
   private readonly commanderColours: string[];
@@ -38,6 +39,7 @@ export default class Game {
     const random = createRandom(options.seed);
     this.library = shuffle(options.library, random);
     this.commanderColours = [...new Set(options.commanders.flatMap((c) => c.colorIdentity))];
+    this.commandZone = new CommandZone(options.commanders);
     this.hand = new Hand({
       library: this.library,
       random,
@@ -90,29 +92,36 @@ export default class Game {
     this.options.recorder.record({ type: "play-land", turn: this.turn, card: name, tapped });
   }
 
-  /** Casts a card from hand by tapping untapped lands for its mana cost. Card effects are not resolved yet. */
+  /**
+   * Casts a card from hand, or a commander from the command zone, by tapping untapped lands for its mana cost.
+   * A commander costs {2} more for each previous cast (commander tax). Card effects are not resolved yet.
+   */
   cast(name: string): void {
-    const card = this.cardInHand(name);
-    if (typeof card === "string") return this.reject("cast", name, card);
+    const fromHand = this.hand.cards.find((c) => c.name === name);
+    const card = fromHand ?? this.commandZone.find(name);
+    if (!card) return this.reject("cast", name, `${name} is not in hand or the command zone`);
     if (hasType(card, "Land")) return this.reject("cast", name, `${name} is a land, so it is played rather than cast`);
     const manaCost = card.faces[0]?.manaCost ?? card.manaCost;
     if (manaCost === "") return this.reject("cast", name, `${name} has no mana cost`);
-    const lands = this.battlefield
-      .filter((p) => !p.tapped && hasType(p.card, "Land"))
-      .map((land) => ({ source: land, options: landMana(land.card, this.commanderColours) }));
-    const payments = payManaCost(parseManaCost(manaCost, name), lands);
-    if (!payments) return this.reject("cast", name, `cannot pay ${manaCost}`);
+    const tax = fromHand ? 0 : this.commandZone.tax(card);
+    const cost = parseManaCost(manaCost, name);
+    cost.generic += tax;
+    const payments = payWithLands(cost, this.battlefield, this.commanderColours);
+    const taxText = tax > 0 ? ` plus {${tax}} commander tax` : "";
+    if (!payments) return this.reject("cast", name, `cannot pay ${manaCost}${taxText}`);
 
     const { recorder } = this.options;
     for (const { source, mana } of payments) {
       source.tapped = true;
       recorder.record({ type: "mana-spent", turn: this.turn, land: source.card.name, mana });
     }
-    this.hand.remove(card);
+    if (fromHand) this.hand.remove(card);
+    else this.commandZone.cast(card);
     const isPermanent = PERMANENT_TYPES.some((type) => hasType(card, type));
     if (isPermanent) this.battlefield.push({ card, tapped: false, enteredTurn: this.turn });
     const destination = isPermanent ? "battlefield" : "graveyard";
-    recorder.record({ type: "cast", turn: this.turn, card: name, manaCost, destination });
+    const from = fromHand ? { from: "hand" as const } : { from: "command-zone" as const, commanderTax: tax };
+    recorder.record({ type: "cast", turn: this.turn, card: name, manaCost, destination, ...from });
   }
 
   /** Attacks with a creature, tapping it. A creature that entered this turn cannot. */
@@ -137,7 +146,7 @@ export default class Game {
       horizon: this.options.horizon,
       hand: [...this.hand.cards],
       battlefield: this.battlefield.map((p) => ({ card: p.card, tapped: p.tapped, summoningSick: this.isSick(p) })),
-      commandZone: [...this.options.commanders],
+      commandZone: this.commandZone.cards.map((card) => ({ card, tax: this.commandZone.tax(card) })),
       librarySize: this.library.length,
       mulligansTaken: this.hand.mulligansTaken,
       landPlayed: this.landPlayed,
