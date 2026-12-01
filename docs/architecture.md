@@ -87,12 +87,15 @@ flowchart LR
         findings["findings (planned)"]
     end
 
+    %% Backward dependencies are written earlier <--> later so the layout keeps
+    %% the steps in pipeline order; linkStyle then drops the later end's arrowhead.
+    %% Link indices count every link above, including the invisible ~~~ one.
     cli ~~~ decklist
     cli --> commanderRules
     cli --> batch
-    decklist <-- cardData
-    cardData <-- commanderRules
-    cardData <-- gameView
+    decklist <--> cardData
+    cardData <--> commanderRules
+    cardData <--> gameView
     batch --> rulesEngine
     batch --> playerAgent
     rulesEngine --> gameView
@@ -100,7 +103,9 @@ flowchart LR
     rulesEngine -.-> effectSchema
     rulesEngine --> gameLog
     batch -.-> findings
-    gameLog <-.- findings
+    gameLog <-.-> findings
+
+    linkStyle 3,4,5,13 marker-end:none
 ```
 
 Dotted edges and boxes are planned. Most folders also use the `CardData` and `Decklist` types; those edges are left out of the diagram and listed in the table.
