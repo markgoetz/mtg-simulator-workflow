@@ -194,5 +194,4 @@ flowchart LR
 
 - **`commanderRules/` is not in the dependency direction in `docs/development-standards.md`.** It sits beside `batch` under `cli` and uses `cardData` and `decklist`. The standards' folder list and dependency rule should name it.
 - **"Run" versus "Batch".** The spec (#1) and some issues say "Run"; `GLOSSARY.md` uses Batch and lists Run under _Avoid_. Code and new docs use Batch.
-- **#12 still asks for an opt-in live test.** Its acceptance criteria say "an opt-in live test checks a real call". That conflicts with the rule above that live LLM tests are out of scope, so that criterion should be removed from the issue.
 - **Where Game logs go for a large Batch.** Today they are returned in memory and printed. With hundreds of Games and an LLM agent, they will probably need to be written to disk as they complete, both for memory and so that a Batch stopped by the cost cap keeps its logs.
