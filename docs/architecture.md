@@ -58,7 +58,7 @@ Entry points sit outside the folders and hold no logic: `src/main.ts` (the `npm 
 
 ## Dependency direction
 
-Folders are grouped into layers, and a folder depends only on layers below it. To keep the diagram readable it shows the edges that define the architecture; the table after it lists every import.
+Dependencies point one way, from `cli` down to `decklist`. To keep the diagram readable it shows the edges that define the architecture; the table after it lists every import.
 
 ```mermaid
 ---
@@ -69,42 +69,25 @@ config:
     nodePlacementStrategy: LINEAR_SEGMENTS
 ---
 flowchart TD
-    subgraph entry["Entry"]
-        cli
-    end
-    subgraph orchestration["Orchestration"]
-        batch
-        commanderRules
-    end
-    subgraph play["Play"]
-        rulesEngine
-        playerAgent
-        findings["findings (planned)"]
-    end
-    subgraph contracts["Shared contracts"]
-        gameView
-        gameLog
-        effectSchema["effectSchema (planned)"]
-    end
-    subgraph cards["Card data"]
-        cardData
-        decklist
-    end
+    findings["findings (planned)"]
+    effectSchema["effectSchema (planned)"]
 
     cli --> batch
     cli --> commanderRules
     batch --> rulesEngine
     batch --> playerAgent
     batch -.-> findings
+    commanderRules --> cardData
     rulesEngine --> gameView
     rulesEngine --> gameLog
     rulesEngine -.-> effectSchema
     playerAgent --> gameView
     findings -.-> gameLog
-    contracts --> cards
+    gameView --> cardData
+    cardData --> decklist
 ```
 
-Dotted edges and boxes are planned. The single `Shared contracts → Card data` edge stands for every folder's use of `CardData` and `Decklist` types, which would otherwise draw an arrow from nearly every box.
+Dotted edges and boxes are planned. Most folders also use the `CardData` and `Decklist` types; those edges are left out of the diagram and listed in the table.
 
 | Folder           | Imports today                                                               |
 | ---------------- | --------------------------------------------------------------------------- |
