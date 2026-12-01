@@ -1,1 +1,1 @@
-export type { default as GameView, CommanderView, PermanentView } from "./GameView.js";
+export type { default as GameView, CastableView, CommanderView, PermanentView } from "./GameView.js";
