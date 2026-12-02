@@ -1,0 +1,15 @@
+export type {
+  default as EffectDescription,
+  CardFilter,
+  Destination,
+  Effect,
+  ManaOption,
+  ManaSymbol,
+} from "./EffectDescription.js";
+export type { default as EffectTranslation } from "./EffectTranslation.js";
+export type { default as EffectTranslator } from "./EffectTranslator.js";
+export { default as recordedTranslator } from "./recordedTranslator.js";
+export { default as translateCard } from "./translateCard.js";
+export type { CardEffects, UnsupportedReason } from "./CardEffects.js";
+export { default as validateTranslation } from "./validateTranslation.js";
+export type { TranslationValidation } from "./validateTranslation.js";

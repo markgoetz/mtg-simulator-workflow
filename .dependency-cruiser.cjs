@@ -57,6 +57,13 @@ module.exports = {
       from: { path: "^src/(?!cli/|batch/)[^/]+" },
       to: { path: "^src/batch/" },
     },
+    {
+      name: "effect-schema-is-a-leaf",
+      severity: "error",
+      comment: "The effect schema sits below the rules engine and batch; it may use card data only.",
+      from: { path: "^src/effectSchema/" },
+      to: { path: "^src/(?!effectSchema/|cardData/)[^/]+/" },
+    },
   ],
   options: {
     tsConfig: { fileName: "tsconfig.json" },
