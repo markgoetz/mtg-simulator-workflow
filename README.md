@@ -21,7 +21,7 @@ Seed: 42
 Games: 100
 Horizon: 6
 Player agent: heuristic
-Game logs: batches/marwyn-decklist/seed-42
+Game logs: results/marwyn-decklist/seed-42/gamelogs
 
 | Commander | Turn 1 | Turn 2 | Turn 3 | Turn 4 | Turn 5 | Turn 6 | Not cast |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ Game logs: batches/marwyn-decklist/seed-42
 ```
 
 - `--games` is the number of Games in the Batch, 100 by default.
-- `--seed` is the Batch seed. Without it a random seed is chosen and printed. Game _n_ is seeded with the Batch seed plus _n_ − 1, and each Game log's `setup` event records its seed, so any single Game can be replayed with `--seed <its seed> --games 1`. The replay's Game log has the same events except that its `setup` event says `gameNumber: 1`. Add `--logs <folder>` to keep it out of `batches/<decklist>/seed-<its seed>`, which a replay would otherwise empty.
+- `--seed` is the Batch seed. Without it a random seed is chosen and printed. Game _n_ is seeded with the Batch seed plus _n_ − 1, and each Game log's `setup` event records its seed, so any single Game can be replayed with `--seed <its seed> --games 1`. The replay's Game log has the same events except that its `setup` event says `gameNumber: 1`. Add `--logs <folder>` to keep it out of `results/<decklist>/seed-<its seed>/gamelogs`, which a replay would otherwise empty.
 - `--horizon` is the number of turns to play, six by default.
 - `--agent` picks the Player agent: `heuristic` (the default) plays a land and casts what it can afford each turn, the commander first; `scripted` passes every turn.
-- `--logs` is the folder for the Game logs, one JSON-lines file per Game, with the Game number padded to as many digits as `--games` has (`game-001.jsonl` for 100 Games, `game-00001.jsonl` for 20,000). By default they go to `batches/<decklist>/seed-<seed>/`, named after the Decklist file without its extension; the folder is gitignored and emptied first when the same Decklist file and seed are played again, so give a new version of a deck its own file name to keep both sets of logs. A folder given with `--logs` must be empty.
+- `--logs` is the folder for the Game logs, one JSON-lines file per Game, with the Game number padded to as many digits as `--games` has (`game-001.jsonl` for 100 Games, `game-00001.jsonl` for 20,000). By default they go to `results/<decklist>/seed-<seed>/gamelogs/`, named after the Decklist file without its extension; the folder is gitignored and emptied first when the same Decklist file and seed are played again, so give a new version of a deck its own file name to keep both sets of logs. A folder given with `--logs` must be empty.
