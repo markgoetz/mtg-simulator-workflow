@@ -994,4 +994,102 @@ describe("runBatch card effects", () => {
       [2, false],
     ]);
   });
+
+  /** A recorded translation for a land that draws a card as it enters and taps for the colour. */
+  const drawingLand = (colour: string) => ({
+    fits: true,
+    description: {
+      onResolve: [{ type: "draw", count: 1 }],
+      tapForMana: [colour],
+      entersTapped: false,
+      opponentFacing: [],
+    },
+  });
+
+  it("carries out the effects of a land as it is played", () => {
+    const translations = { ...recordings, Forest: drawingLand("G") };
+    const { events } = play({ seed: 29, horizon: 1, actions: [land("Forest")], translations });
+
+    const at = events.findIndex((e) => e.type === "play-land");
+    expect(events.slice(at, at + 2).map((e) => [e.type, "card" in e ? e.card : undefined])).toEqual([
+      ["play-land", "Forest"],
+      ["draw", "Divination"],
+    ]);
+  });
+
+  it("carries out the effects of a land that a search puts onto the battlefield", () => {
+    const translations = { ...recordings, Island: drawingLand("U") };
+    const actions = [land("Forest"), cast("Birds of Paradise"), PASS, land("Forest"), cast("Cultivate"), PASS];
+    const { events } = play({ seed: 13, horizon: 2, actions, translations });
+
+    expect(afterCast(events, "Cultivate").map((e) => [e.type, "card" in e ? e.card : undefined])).toEqual([
+      ["search-library", "Cultivate"],
+      ["put-onto-battlefield", "Island"],
+      ["draw", "Rhystic Study"],
+      ["put-into-hand", "Forest"],
+      ["shuffle", undefined],
+    ]);
+  });
+
+  it("carries out the effects of a land that is put onto the battlefield from the hand", () => {
+    const translations = { ...recordings, Forest: drawingLand("G") };
+    const { events } = play({
+      seed: 15,
+      horizon: 2,
+      actions: [land("Island"), PASS, land("Forest"), cast("Growth Spiral")],
+      translations,
+    });
+
+    const types = afterCast(events, "Growth Spiral").map((e) => [e.type, "card" in e ? e.card : undefined]);
+    // Growth Spiral's own draw, then the draw of the Forest as it enters (the Forest played earlier drew Arcane Signet).
+    expect(types).toEqual([
+      ["draw", "Forest"],
+      ["put-onto-battlefield", "Forest"],
+      ["draw", "Divination"],
+    ]);
+  });
+
+  it("does not fetch an unsupported card with a search, taking the next matching card instead", () => {
+    const translations = { ...recordings, Island: { fits: false, why: "a recorded test translation" } };
+    const actions = [land("Forest"), cast("Birds of Paradise"), PASS, land("Forest"), cast("Cultivate"), PASS];
+    const { events } = play({ seed: 13, horizon: 2, actions, translations });
+
+    expect(illegal(events)).toEqual([]);
+    expect(afterCast(events, "Cultivate")[0]).toMatchObject({ type: "search-library", found: ["Forest", "Forest"] });
+  });
+
+  it("finds only the matching cards the library holds when a search asks for more", () => {
+    const search = {
+      type: "search-library",
+      filter: "basic-land",
+      put: Array.from({ length: 7 }, () => ({ zone: "hand" })),
+    };
+    const cultivate = { onResolve: [search], tapForMana: [], entersTapped: false, opponentFacing: [] };
+    const translations = { ...recordings, Cultivate: { fits: true, description: cultivate } };
+    const actions = [land("Forest"), cast("Birds of Paradise"), PASS, land("Forest"), cast("Cultivate"), PASS];
+    const { events } = play({ seed: 13, horizon: 2, actions, translations });
+
+    // Seed 13's library holds five basic lands (Island and four Forests) when Cultivate resolves.
+    const after = afterCast(events, "Cultivate");
+    expect(after[0]).toMatchObject({
+      type: "search-library",
+      found: ["Island", "Forest", "Forest", "Forest", "Forest"],
+    });
+    expect(after.filter((e) => e.type === "put-into-hand")).toHaveLength(5);
+  });
+
+  it("puts only the matching lands the hand holds onto the battlefield when it asks for more", () => {
+    const put = { type: "put-onto-battlefield", from: "hand", filter: "land", count: 9, tapped: false };
+    const spiral = { onResolve: [put], tapForMana: [], entersTapped: false, opponentFacing: [] };
+    const translations = { ...recordings, "Growth Spiral": { fits: true, description: spiral } };
+    const actions = [land("Island"), PASS, land("Forest"), cast("Growth Spiral")];
+    const { events } = play({ seed: 15, horizon: 2, actions, translations });
+
+    // Seed 15: Island and one Forest are played, leaving two Forests in the hand.
+    const after = afterCast(events, "Growth Spiral");
+    expect(after.map((e) => [e.type, "card" in e ? e.card : undefined])).toEqual([
+      ["put-onto-battlefield", "Forest"],
+      ["put-onto-battlefield", "Forest"],
+    ]);
+  });
 });

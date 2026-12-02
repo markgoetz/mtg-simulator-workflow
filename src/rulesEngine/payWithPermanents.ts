@@ -17,11 +17,11 @@ export interface PermanentPaymentRequest {
   isSick: (permanent: Permanent) => boolean;
 }
 
-/** The colours one mana of this kind can be. "Any color in your commander's color identity" is colourless without one. */
+/** The colours one mana of this kind can be. "Any color in your commander's color identity" is none without one. */
 function manaColours(option: ManaOption, commanderColours: readonly string[]): string[] {
   if (Array.isArray(option)) return [...option];
   if (option === "any-color") return ANY_COLOR;
-  if (option === "commander-identity") return commanderColours.length > 0 ? [...commanderColours] : ["C"];
+  if (option === "commander-identity") return [...commanderColours];
   return [option];
 }
 
@@ -32,7 +32,8 @@ function manaColours(option: ManaOption, commanderColours: readonly string[]): s
 function permanentMana({ card }: Permanent, request: PermanentPaymentRequest): string[][] {
   const effects = request.effects.get(card.name);
   if (effects?.status === "supported") {
-    return effects.description.tapForMana.map((option) => manaColours(option, request.commanderColours));
+    const colours = effects.description.tapForMana.map((option) => manaColours(option, request.commanderColours));
+    return colours.filter((options) => options.length > 0);
   }
   if (effects?.status === "unsupported" || !hasType(card, "Land")) return [];
   const mana = landMana(card, request.commanderColours);

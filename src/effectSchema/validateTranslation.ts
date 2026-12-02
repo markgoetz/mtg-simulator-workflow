@@ -1,7 +1,8 @@
 import checkEffect from "./checkEffect.js";
 import type { ManaSymbol } from "./EffectDescription.js";
 import type EffectTranslation from "./EffectTranslation.js";
-import SchemaErrors, { quoteAll } from "./SchemaErrors.js";
+import quoteAll from "./quoteAll.js";
+import SchemaErrors from "./SchemaErrors.js";
 
 export type TranslationValidation =
   { valid: true; translation: EffectTranslation } | { valid: false; errors: string[] };

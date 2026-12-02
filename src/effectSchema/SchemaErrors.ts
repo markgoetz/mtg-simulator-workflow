@@ -1,7 +1,6 @@
-type JsonObject = Record<string, unknown>;
+import quoteAll from "./quoteAll.js";
 
-/** Quotes and lists allowed values for an error message. */
-export const quoteAll = (values: readonly string[]) => values.map((v) => `"${v}"`).join(", ");
+type JsonObject = Record<string, unknown>;
 
 /** Collects the errors found while checking a translation against the effect schema, each naming its path. */
 export default class SchemaErrors {

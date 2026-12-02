@@ -1,6 +1,7 @@
 import type { CardData } from "../cardData/index.js";
-import type { CardFilter, Effect } from "../effectSchema/index.js";
+import type { CardEffects, CardFilter, Effect } from "../effectSchema/index.js";
 import type { GameLogRecorder } from "../gameLog/index.js";
+import entersTapped from "./entersTapped.js";
 import type Hand from "./Hand.js";
 import hasType from "./hasType.js";
 import type Permanent from "./Permanent.js";
@@ -15,8 +16,8 @@ export interface EffectZones {
   draw: () => void;
   random: () => number;
   recorder: GameLogRecorder;
-  /** Whether the card enters the battlefield tapped by itself, whatever put it there. */
-  entersTapped: (card: CardData) => boolean;
+  /** Each card's effect, by name. */
+  effects: ReadonlyMap<string, CardEffects>;
 }
 
 interface ResolveRequest {
@@ -32,7 +33,9 @@ type Resolver<T extends Effect["type"]> = (args: {
   zones: EffectZones;
 }) => void;
 
-function matches(card: CardData, filter: CardFilter): boolean {
+/** Whether the card fits the filter. An unsupported card never does: it cannot be played from hand either. */
+function matches({ card, filter, zones }: { card: CardData; filter: CardFilter; zones: EffectZones }): boolean {
+  if (zones.effects.get(card.name)?.status === "unsupported") return false;
   return hasType(card, "Land") && (filter === "land" || hasType(card, "Basic"));
 }
 
@@ -47,9 +50,11 @@ function enter({
   tapped: boolean;
   zones: EffectZones;
 }) {
-  const isTapped = tapped || zones.entersTapped(card);
+  const cardEffects = zones.effects.get(card.name);
+  const isTapped = tapped || entersTapped(card, cardEffects);
   zones.battlefield.push({ card, tapped: isTapped, enteredTurn: zones.turn });
   zones.recorder.record({ type: "put-onto-battlefield", turn: zones.turn, card: card.name, from, tapped: isTapped });
+  if (cardEffects?.status === "supported") resolveEffects({ card, effects: cardEffects.description.onResolve, zones });
 }
 
 const draw: Resolver<"draw"> = ({ effect, zones }) => {
@@ -59,7 +64,7 @@ const draw: Resolver<"draw"> = ({ effect, zones }) => {
 /** Finds up to one matching card per destination, in library order, puts each where it goes, then shuffles. */
 const searchLibrary: Resolver<"search-library"> = ({ card, effect, zones }) => {
   const { library, hand, recorder, turn } = zones;
-  const found = library.filter((c) => matches(c, effect.filter)).slice(0, effect.put.length);
+  const found = library.filter((c) => matches({ card: c, filter: effect.filter, zones })).slice(0, effect.put.length);
   for (const c of found) library.splice(library.indexOf(c), 1);
   recorder.record({ type: "search-library", turn, card: card.name, found: found.map((c) => c.name) });
   found.forEach((c, i) => {
@@ -75,7 +80,9 @@ const searchLibrary: Resolver<"search-library"> = ({ card, effect, zones }) => {
 
 /** Puts up to `count` matching cards from the hand onto the battlefield, in hand order. */
 const putOntoBattlefield: Resolver<"put-onto-battlefield"> = ({ effect, zones }) => {
-  const chosen = zones.hand.cards.filter((c) => matches(c, effect.filter)).slice(0, effect.count);
+  const chosen = zones.hand.cards
+    .filter((c) => matches({ card: c, filter: effect.filter, zones }))
+    .slice(0, effect.count);
   for (const c of chosen) {
     zones.hand.remove(c);
     enter({ card: c, from: "hand", tapped: effect.tapped, zones });

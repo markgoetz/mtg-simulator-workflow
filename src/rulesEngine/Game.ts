@@ -1,6 +1,6 @@
 import type { CardData } from "../cardData/index.js";
 import type { GameView } from "../gameView/index.js";
-import castableCards from "./castableCards.js";
+import buildGameView from "./buildGameView.js";
 import castingCost, { type CastingCost } from "./castingCost.js";
 import CastingError from "./CastingError.js";
 import CommandZone from "./CommandZone.js";
@@ -9,11 +9,14 @@ import entersTapped from "./entersTapped.js";
 import findTappablePermanent, { type TappableQuery } from "./findTappablePermanent.js";
 import type GameOptions from "./GameOptions.js";
 import Hand from "./Hand.js";
-import hasType, { isCreature, isPermanent } from "./hasType.js";
+import hasType from "./hasType.js";
+import isCreature from "./isCreature.js";
+import isPermanent from "./isPermanent.js";
 import type OpeningHandChooser from "./OpeningHandChooser.js";
 import type Permanent from "./Permanent.js";
-import recordCardEffects from "./recordCardEffects.js";
-import resolveEffects, { type EffectZones } from "./resolveEffects.js";
+import recordGameStart from "./recordGameStart.js";
+import type { EffectZones } from "./resolveEffects.js";
+import resolveOnEnter from "./resolveOnEnter.js";
 import shuffle from "./shuffle.js";
 
 type ActionType = "play-land" | "cast" | "attack" | "activate";
@@ -49,10 +52,7 @@ export default class Game {
 
   /** Notes unsupported and opponent-facing cards, shuffles and settles the opening hand. The player is on the draw. */
   start(chooser: OpeningHandChooser): void {
-    const { commanders, seed, gameNumber, horizon, recorder } = this.options;
-    recorder.record({ type: "setup", turn: 0, commanders: commanders.map((c) => c.name), seed, gameNumber, horizon });
-    recordCardEffects(this.options.effects, recorder);
-    recorder.record({ type: "shuffle", turn: 0, library: this.library.map((c) => c.name) });
+    recordGameStart({ options: this.options, library: this.library });
     this.hand.chooseOpening(chooser);
   }
 
@@ -92,6 +92,7 @@ export default class Game {
     const tapped = entersTapped(card, effects);
     this.battlefield.push({ card, tapped, enteredTurn: this.turn });
     this.options.recorder.record({ type: "play-land", turn: this.turn, card: name, tapped });
+    resolveOnEnter({ card, zones: this.effectZones() });
   }
 
   /**
@@ -120,9 +121,7 @@ export default class Game {
     if (isPermanent(card)) this.battlefield.push({ card, tapped: entersTapped(card, effect), enteredTurn: this.turn });
     const from = fromHand ? { from: "hand" as const } : { from: "command-zone" as const, commanderTax: tax };
     recorder.record({ type: "cast", turn: this.turn, card: name, manaCost, destination, ...from });
-    if (effect?.status === "supported") {
-      resolveEffects({ card, effects: effect.description.onResolve, zones: this.effectZones() });
-    }
+    resolveOnEnter({ card, zones: this.effectZones() });
   }
 
   /** Attacks with a creature, tapping it. A creature that entered this turn cannot. */
@@ -142,20 +141,19 @@ export default class Game {
   }
 
   view(): GameView {
-    return {
-      turn: this.turn,
+    const { turn, battlefield, commandZone, landPlayed, castingCost, isSick } = this;
+    return buildGameView({
+      turn,
       horizon: this.options.horizon,
-      hand: [...this.hand.cards],
-      battlefield: this.battlefield.map((p) => ({ card: p.card, tapped: p.tapped, summoningSick: this.isSick(p) })),
-      commandZone: this.commandZone.cards.map((card) => ({ card, tax: this.commandZone.tax(card) })),
-      castable: castableCards({
-        cards: [...this.hand.cards, ...this.commandZone.cards],
-        castingCost: this.castingCost,
-      }),
+      hand: this.hand.cards,
+      battlefield,
+      commandZone,
       librarySize: this.library.length,
       mulligansTaken: this.hand.mulligansTaken,
-      landPlayed: this.landPlayed,
-    };
+      landPlayed,
+      castingCost,
+      isSick,
+    });
   }
 
   private readonly castingCost = (name: string): CastingCost => {
@@ -167,8 +165,7 @@ export default class Game {
   private effectZones(): EffectZones {
     const { turn, library, hand, battlefield, random, options } = this;
     const draw = () => this.draw();
-    const tapped = (card: CardData) => entersTapped(card, options.effects.get(card.name));
-    return { turn, library, hand, battlefield, draw, random, recorder: options.recorder, entersTapped: tapped };
+    return { turn, library, hand, battlefield, draw, random, recorder: options.recorder, effects: options.effects };
   }
 
   private readonly isSick = (permanent: Permanent): boolean =>
