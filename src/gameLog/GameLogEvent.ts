@@ -18,7 +18,17 @@ export type GameLogEventBody =
   | { type: "play-land"; turn: number; card: string; tapped: boolean }
   // source is the permanent tapped for the mana: a land, or a permanent with a mana ability
   | { type: "mana-spent"; turn: number; source: string; mana: string }
-  | ({ type: "cast"; turn: number; card: string; manaCost: string; destination: "battlefield" | "graveyard" } & (
+  | ({
+      type: "cast";
+      turn: number;
+      card: string;
+      manaCost: string;
+      // The mana value of manaCost: commander tax is not part of it
+      manaValue: number;
+      // The front face's card types, such as ["Artifact", "Creature"], without supertypes or subtypes
+      cardTypes: string[];
+      destination: "battlefield" | "graveyard";
+    } & (
       | { from: "hand" }
       // commanderTax is the generic mana paid on top of manaCost
       | { from: "command-zone"; commanderTax: number }

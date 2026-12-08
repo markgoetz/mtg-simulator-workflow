@@ -1,4 +1,4 @@
-import type { CardData } from "../cardData/index.js";
+import { manaValue, type CardData } from "../cardData/index.js";
 import type { GameView } from "../gameView/index.js";
 import type Action from "./Action.js";
 import isLand from "./isLand.js";
@@ -13,20 +13,9 @@ export const MAX_MULLIGANS = 2;
 /** When bottoming, lands go first while the hand holds more than this many. */
 const BOTTOM_LANDS_ABOVE = 3;
 
-/**
- * The mana value of a card's front-face cost, used only to rank cards to bottom: X counts as 0, a number as itself,
- * a hybrid symbol as its largest part ({2/W} is 2) and any other symbol as 1.
- */
+/** The mana value of a card's front-face cost, used only to rank cards to bottom. */
 function printedManaValue(card: CardData): number {
-  const cost = card.faces[0]?.manaCost ?? card.manaCost;
-  return [...cost.matchAll(/\{([^}]*)\}/g)].reduce((sum, [, symbol]) => {
-    if (symbol === "X") return sum;
-    const numbers = symbol!
-      .split("/")
-      .filter((part) => /^\d+$/.test(part))
-      .map(Number);
-    return sum + (numbers.length > 0 ? Math.max(...numbers) : 1);
-  }, 0);
+  return manaValue(card.faces[0]?.manaCost ?? card.manaCost);
 }
 
 function chooseMulligan(view: GameView): "keep" | "mulligan" {

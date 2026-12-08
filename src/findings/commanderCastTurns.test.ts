@@ -8,6 +8,8 @@ const castFromCommandZone = (seq: number, turn: number, card: string): GameLogEv
   turn,
   card,
   manaCost: "{2}{G}",
+  manaValue: 3,
+  cardTypes: ["Creature"],
   destination: "battlefield",
   from: "command-zone",
   commanderTax: 0,
@@ -35,6 +37,8 @@ describe("commanderCastTurns", () => {
       turn: 2,
       card: "Birds of Paradise",
       manaCost: "{G}",
+      manaValue: 1,
+      cardTypes: ["Creature"],
       destination: "battlefield",
       from: "hand",
     });
