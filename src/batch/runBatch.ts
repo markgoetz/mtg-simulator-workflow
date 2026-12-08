@@ -1,6 +1,7 @@
 import type { CardData, CardCache } from "../cardData/index.js";
 import { resolveDecklist } from "../cardData/index.js";
 import type { Decklist } from "../decklist/index.js";
+import { translateCard, type CardEffects, type EffectTranslator } from "../effectSchema/index.js";
 import type { GameLog } from "../gameLog/index.js";
 import type { PlayerAgent } from "../playerAgent/index.js";
 import playGame from "./playGame.js";
@@ -23,6 +24,8 @@ export interface BatchDeps {
    * its memory does not grow with the number of Games, and the logs of the Games before one that fails are kept.
    */
   onGameLog: (log: GameLog) => void;
+  /** Translates each card's oracle text into the effect schema; tests inject recorded translations. */
+  effectTranslator: EffectTranslator;
 }
 
 export interface RunBatchOptions {
@@ -41,6 +44,11 @@ export default function runBatch({ decklist, config, deps }: RunBatchOptions): B
   validateBatchConfig(config);
   const { commanders, cards } = resolveDecklist(decklist, deps.cardCache);
   const library: CardData[] = cards.flatMap(({ cardData, quantity }) => Array<CardData>(quantity).fill(cardData));
+  // Each card is translated once per Batch, not once per Game.
+  const effects = new Map<string, CardEffects>();
+  for (const card of [...commanders, ...library]) {
+    if (!effects.has(card.name)) effects.set(card.name, translateCard({ card, translator: deps.effectTranslator }));
+  }
 
   for (let gameNumber = 1; gameNumber <= config.games; gameNumber++) {
     const seed = (config.seed + gameNumber - 1) % (MAX_SEED + 1);
@@ -52,6 +60,7 @@ export default function runBatch({ decklist, config, deps }: RunBatchOptions): B
         seed,
         gameNumber,
         horizon: config.horizon,
+        effects,
         playerAgent: deps.createPlayerAgent(),
       });
     } catch (error) {

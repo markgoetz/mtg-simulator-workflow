@@ -1,4 +1,5 @@
 import type { CardData } from "../cardData/index.js";
+import type { CardEffects } from "../effectSchema/index.js";
 import { createGameLogRecorder, type GameLog } from "../gameLog/index.js";
 import type { Action, PlayerAgent } from "../playerAgent/index.js";
 import { Game } from "../rulesEngine/index.js";
@@ -11,6 +12,8 @@ export interface PlayGameOptions {
   /** The Game's place in its Batch, counting from 1. */
   gameNumber: number;
   horizon: number;
+  /** Each card's translated effect, by name, shared by every Game in the Batch. */
+  effects: ReadonlyMap<string, CardEffects>;
   playerAgent: PlayerAgent;
 }
 
@@ -32,10 +35,11 @@ export default function playGame({
   seed,
   gameNumber,
   horizon,
+  effects,
   playerAgent,
 }: PlayGameOptions): GameLog {
   const recorder = createGameLogRecorder();
-  const game = new Game({ commanders, library, seed, gameNumber, horizon, recorder });
+  const game = new Game({ commanders, library, seed, gameNumber, horizon, recorder, effects });
 
   game.start(playerAgent);
   while (!game.isOver()) {

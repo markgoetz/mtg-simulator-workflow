@@ -4,6 +4,7 @@ import { runBatch } from "../batch/index.js";
 import { DEFAULT_CACHE_PATH, loadCardCache, resolveDecklist } from "../cardData/index.js";
 import { formatErrorsAsMarkdownTable, validateCommanderRules } from "../commanderRules/index.js";
 import { parseDecklist } from "../decklist/index.js";
+import { recordedTranslator } from "../effectSchema/index.js";
 import { createCommanderCastTurnTally, formatCommanderCastTurnDistribution } from "../findings/index.js";
 import { createGameLogWriter } from "../gameLog/index.js";
 import defaultLogDirectory from "./defaultLogDirectory.js";
@@ -73,6 +74,8 @@ export default function runCli(argv: string[]): string {
       deps: {
         cardCache,
         createPlayerAgent,
+        // No effect translations yet (the LLM effect translator is #9), so every card is played without an effect.
+        effectTranslator: recordedTranslator({}),
         onGameLog: (log) => {
           try {
             writeGameLog(log);

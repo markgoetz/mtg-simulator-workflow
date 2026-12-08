@@ -11,7 +11,14 @@ function card(name: string, typeLine: string, manaCost: string, oracleText = "")
 
 const forest = card("Forest", "Basic Land — Forest", "", "({T}: Add {G}.)");
 const battlefield: Permanent[] = [{ card: forest, tapped: false, enteredTurn: 1 }];
-const zones = (hand: CardData[]) => ({ hand, commandZone: new CommandZone([]), battlefield, commanderColours: [] });
+const zones = (hand: CardData[]) => ({
+  hand,
+  commandZone: new CommandZone([]),
+  battlefield,
+  commanderColours: [],
+  effects: new Map(),
+  isSick: () => false,
+});
 
 describe("castingCost", () => {
   it("pays a card in hand with untapped lands", () => {
