@@ -228,8 +228,8 @@ node_modules/
 # Local Decklists
 decks/
 
-# Game logs written by the CLI
-batches/
+# Game logs and Reports written by the CLI
+results/
 
 # Raw Scryfall card data (fetched by `npm run cards:refresh`)
 data/cards/

@@ -95,12 +95,12 @@ describe("cli", () => {
     // Forests for Marwyn's {2}{G} on turn 3.
     const playMarwyn = (...extra: string[]) => run(fixture("marwyn-decklist.txt"), "--cards", cards, ...extra);
 
-    it("plays 100 Games to the default Horizon of 6, writing their Game logs under batches/<decklist>/seed-<seed>", () => {
+    it("plays 100 Games to the default Horizon of 6, writing their Game logs under results/<decklist>/seed-<seed>/gamelogs", () => {
       const { status, summary, logs, gameLogs } = play("--seed", "1");
 
       expect(status).toBe(0);
       expect(summary).toMatchObject({ Seed: "1", Games: "100", Horizon: "6", "Player agent": "heuristic" });
-      expect(summary["Game logs"]).toBe(join("batches", "sample-decklist", "seed-1"));
+      expect(summary["Game logs"]).toBe(join("results", "sample-decklist", "seed-1", "gamelogs"));
       expect(readdirSync(logs)).toHaveLength(100);
       expect(gameLogs()[0]![0]).toEqual({
         seq: 0,
@@ -167,7 +167,7 @@ describe("cli", () => {
       expect(first.status).toBe(0);
       expect(Number(seed)).toBeGreaterThanOrEqual(0);
       expect(Number(seed)).toBeLessThanOrEqual(4294967295);
-      expect(first.summary["Game logs"]).toBe(join("batches", "sample-decklist", `seed-${seed}`));
+      expect(first.summary["Game logs"]).toBe(join("results", "sample-decklist", `seed-${seed}`, "gamelogs"));
       expect(play("--seed", seed, "--games", "2", "--horizon", "2").gameLogs()).toEqual(first.gameLogs());
     });
 
@@ -226,8 +226,8 @@ describe("cli", () => {
       runIn(cwd, fixture("sample-decklist.txt"), "--cards", cards, "--seed", "1", "--games", "1", "--horizon", "1");
       runIn(cwd, fixture("marwyn-decklist.txt"), "--cards", cards, "--seed", "1", "--games", "1", "--horizon", "1");
 
-      expect(readdirSync(join(cwd, "batches"))).toEqual(["marwyn-decklist", "sample-decklist"]);
-      expect(readdirSync(join(cwd, "batches", "marwyn-decklist"))).toEqual(["seed-1"]);
+      expect(readdirSync(join(cwd, "results"))).toEqual(["marwyn-decklist", "sample-decklist"]);
+      expect(readdirSync(join(cwd, "results", "marwyn-decklist"))).toEqual(["seed-1"]);
     });
 
     it("refuses to write into a Game log directory given by --logs that already holds files", () => {
