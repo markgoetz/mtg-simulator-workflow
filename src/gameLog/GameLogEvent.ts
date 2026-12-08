@@ -37,7 +37,15 @@ export type GameLogEventBody =
     ))
   // Card effects: card is the card whose effect searched
   | { type: "search-library"; turn: number; card: string; found: string[] }
-  | { type: "put-onto-battlefield"; turn: number; card: string; from: "library" | "hand"; tapped: boolean }
+  // cardTypes are the front face's card types, as on a cast event
+  | {
+      type: "put-onto-battlefield";
+      turn: number;
+      card: string;
+      cardTypes: CardType[];
+      from: "library" | "hand";
+      tapped: boolean;
+    }
   | { type: "put-into-hand"; turn: number; card: string; from: "library" }
   | { type: "attack"; turn: number; card: string }
   | { type: "activate"; turn: number; card: string }
