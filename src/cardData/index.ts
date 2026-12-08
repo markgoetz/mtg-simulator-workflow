@@ -8,3 +8,4 @@ export { default as hasKeyword } from "./hasKeyword.js";
 export { default as partnerWithName } from "./partnerWithName.js";
 export { default as manaValue } from "./manaValue.js";
 export type { default as CardType } from "./CardType.js";
+export { CARD_TYPES } from "./CardType.js";
