@@ -98,7 +98,14 @@ describe("resolveEffects", () => {
 
     expect(result.events).toMatchObject([
       { type: "search-library", turn: 4, card: "Cultivate", found: ["Forest", "Plains"] },
-      { type: "put-onto-battlefield", turn: 4, card: "Forest", from: "library", tapped: false },
+      {
+        type: "put-onto-battlefield",
+        turn: 4,
+        card: "Forest",
+        cardTypes: ["Land"],
+        from: "library",
+        tapped: false,
+      },
       { type: "put-into-hand", turn: 4, card: "Plains", from: "library" },
       { type: "shuffle", turn: 4, library: ["Swamp"] },
     ]);
@@ -174,7 +181,7 @@ describe("resolveEffects", () => {
 
     expect(result.battlefield).toEqual([{ card: forest, tapped: true, enteredTurn: 4 }]);
     expect(result.events).toMatchObject([
-      { type: "put-onto-battlefield", turn: 4, card: "Forest", from: "hand", tapped: true },
+      { type: "put-onto-battlefield", turn: 4, card: "Forest", cardTypes: ["Land"], from: "hand", tapped: true },
     ]);
   });
 

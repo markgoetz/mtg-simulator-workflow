@@ -1,5 +1,7 @@
-import type { GameLog, GameLogEvent } from "../gameLog/index.js";
+import type { GameLog } from "../gameLog/index.js";
+import checkComparable from "./checkComparable.js";
 import commanderCastTurns from "./commanderCastTurns.js";
+import setupOf, { type SetupEvent } from "./setupOf.js";
 
 export interface CommanderCastTurnDistribution {
   commander: string;
@@ -17,28 +19,6 @@ export interface CommanderCastTurnTally {
   add(log: GameLog): void;
   /** The distribution over the Game logs added so far. Throws if there are none. */
   distribution(): CommanderCastTurnDistribution[];
-}
-
-type SetupEvent = Extract<GameLogEvent, { type: "setup" }>;
-
-function setupOf(log: GameLog): SetupEvent {
-  const setup = log.events.find((e) => e.type === "setup");
-  if (setup?.type !== "setup") throw new Error("The Game log has no setup event naming its commanders");
-  return setup;
-}
-
-/** Checks that a Game log was played to the same Horizon with the same commanders as the first. */
-function checkComparable({ first, setup }: { first: SetupEvent; setup: SetupEvent }): void {
-  if (setup.horizon !== first.horizon)
-    throw new Error(
-      `Game ${setup.gameNumber} was played to a Horizon of ${setup.horizon}, ` +
-        `but Game ${first.gameNumber} to a Horizon of ${first.horizon}`,
-    );
-  if (setup.commanders.join("\n") !== first.commanders.join("\n"))
-    throw new Error(
-      `Game ${setup.gameNumber} has the commanders ${setup.commanders.join(", ")}, ` +
-        `but Game ${first.gameNumber} has ${first.commanders.join(", ")}`,
-    );
 }
 
 /** Starts an empty tally of the turn each commander was first cast, computed from Game logs only. */

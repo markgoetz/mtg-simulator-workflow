@@ -1,6 +1,7 @@
 import type { CardData } from "../cardData/index.js";
 import type { CardEffects, CardFilter, Effect } from "../effectSchema/index.js";
 import type { GameLogRecorder } from "../gameLog/index.js";
+import cardTypes from "./cardTypes.js";
 import entersTapped from "./entersTapped.js";
 import type Hand from "./Hand.js";
 import hasType from "./hasType.js";
@@ -53,7 +54,14 @@ function enter({
   const cardEffects = zones.effects.get(card.name);
   const isTapped = tapped || entersTapped(card, cardEffects);
   zones.battlefield.push({ card, tapped: isTapped, enteredTurn: zones.turn });
-  zones.recorder.record({ type: "put-onto-battlefield", turn: zones.turn, card: card.name, from, tapped: isTapped });
+  zones.recorder.record({
+    type: "put-onto-battlefield",
+    turn: zones.turn,
+    card: card.name,
+    cardTypes: cardTypes(card),
+    from,
+    tapped: isTapped,
+  });
   if (cardEffects?.status === "supported") resolveEffects({ card, effects: cardEffects.description.onResolve, zones });
 }
 

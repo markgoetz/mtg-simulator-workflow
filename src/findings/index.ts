@@ -4,3 +4,7 @@ export { default as commanderCastTurnDistribution } from "./commanderCastTurnDis
 export { default as createCommanderCastTurnTally } from "./createCommanderCastTurnTally.js";
 export type { CommanderCastTurnDistribution, CommanderCastTurnTally } from "./createCommanderCastTurnTally.js";
 export { default as formatCommanderCastTurnDistribution } from "./formatCommanderCastTurnDistribution.js";
+export { default as createLandCountTally } from "./createLandCountTally.js";
+export { default as createManaSpentTally } from "./createManaSpentTally.js";
+export type { PerTurnDistribution, PerTurnTally } from "./createPerTurnTally.js";
+export type { CountSummary } from "./summarizeCounts.js";
