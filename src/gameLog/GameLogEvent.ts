@@ -1,3 +1,5 @@
+import type { CardType } from "../cardData/index.js";
+
 /** An event before the recorder gives it a sequence number. */
 export type GameLogEventBody =
   | { type: "setup"; turn: number; commanders: string[]; seed: number; gameNumber: number; horizon: number }
@@ -26,7 +28,7 @@ export type GameLogEventBody =
       // The mana value of manaCost: commander tax is not part of it
       manaValue: number;
       // The front face's card types, such as ["Artifact", "Creature"], without supertypes or subtypes
-      cardTypes: string[];
+      cardTypes: CardType[];
       destination: "battlefield" | "graveyard";
     } & (
       | { from: "hand" }

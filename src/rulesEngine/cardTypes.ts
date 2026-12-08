@@ -1,9 +1,19 @@
-import type { CardData } from "../cardData/index.js";
+import type { CardData, CardType } from "../cardData/index.js";
 import hasType from "./hasType.js";
 
-const CARD_TYPES = ["Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Planeswalker", "Sorcery"];
+const CARD_TYPES: readonly CardType[] = [
+  "Artifact",
+  "Battle",
+  "Creature",
+  "Enchantment",
+  "Instant",
+  "Kindred",
+  "Land",
+  "Planeswalker",
+  "Sorcery",
+];
 
-/** The card types of a spell's front face, such as ["Artifact", "Creature"]. Lands are never spells. */
-export default function cardTypes(card: CardData): string[] {
+/** The card types of a card's front face, such as ["Artifact", "Creature"]. */
+export default function cardTypes(card: CardData): CardType[] {
   return CARD_TYPES.filter((type) => hasType(card, type));
 }
