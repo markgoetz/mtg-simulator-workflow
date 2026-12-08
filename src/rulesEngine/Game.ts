@@ -1,6 +1,7 @@
 import type { CardData } from "../cardData/index.js";
 import type { GameView } from "../gameView/index.js";
 import buildGameView from "./buildGameView.js";
+import castEvent from "./castEvent.js";
 import castingCost, { type CastingCost } from "./castingCost.js";
 import CastingError from "./CastingError.js";
 import CommandZone from "./CommandZone.js";
@@ -107,7 +108,7 @@ export default class Game {
       if (error instanceof CastingError) return this.reject({ action: "cast", card: name, reason: error.message });
       throw error;
     }
-    const { card, fromHand, manaCost, tax, payments } = casting;
+    const { card, fromHand, payments } = casting;
 
     const { recorder, effects } = this.options;
     for (const { source, mana } of payments) {
@@ -117,10 +118,8 @@ export default class Game {
     if (fromHand) this.hand.remove(card);
     else this.commandZone.cast(card);
     const effect = effects.get(name);
-    const destination = isPermanent(card) ? "battlefield" : "graveyard";
     if (isPermanent(card)) this.battlefield.push({ card, tapped: entersTapped(card, effect), enteredTurn: this.turn });
-    const from = fromHand ? { from: "hand" as const } : { from: "command-zone" as const, commanderTax: tax };
-    recorder.record({ type: "cast", turn: this.turn, card: name, manaCost, destination, ...from });
+    recorder.record(castEvent({ turn: this.turn, casting }));
     resolveOnEnter({ card, zones: this.effectZones() });
   }
 

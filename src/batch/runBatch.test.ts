@@ -1093,3 +1093,41 @@ describe("runBatch card effects", () => {
     ]);
   });
 });
+
+describe("runBatch cast events", () => {
+  const castDecklist = parseDecklist(
+    readFileSync(fileURLToPath(new URL("./fixtures/cast-events-decklist.txt", import.meta.url)), "utf8"),
+  );
+
+  /** Every spell the heuristic player casts in six turns, by which the whole fixture deck has been drawn. */
+  function casts() {
+    const { gameLogs } = collectBatch({
+      decklist: castDecklist,
+      config: { seed: 1, horizon: 6, games: 1 },
+      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => heuristicAgent() },
+    });
+    return gameLogs[0]!.events.filter((e) => e.type === "cast").sort((a, b) => a.card.localeCompare(b.card));
+  }
+
+  it("records each spell's mana value, counting only the front half of a split card", () => {
+    expect(casts().map((e) => [e.card, e.manaValue])).toEqual([
+      ["Cultivate", 3],
+      ["Fire // Ice", 2],
+      ["Lightning Bolt", 1],
+      ["Marwyn, the Nurturer", 3],
+      ["Ornithopter", 0],
+      ["Sol Ring", 1],
+    ]);
+  });
+
+  it("records each spell's card types without its supertypes or subtypes", () => {
+    expect(casts().map((e) => [e.card, e.cardTypes])).toEqual([
+      ["Cultivate", ["Sorcery"]],
+      ["Fire // Ice", ["Instant"]],
+      ["Lightning Bolt", ["Instant"]],
+      ["Marwyn, the Nurturer", ["Creature"]],
+      ["Ornithopter", ["Artifact", "Creature"]],
+      ["Sol Ring", ["Artifact"]],
+    ]);
+  });
+});

@@ -14,6 +14,8 @@ function gameLog(gameNumber: number, horizon: number, commanders: string[], cast
       turn,
       card,
       manaCost: "{2}{G}",
+      manaValue: 3,
+      cardTypes: ["Creature"],
       destination: "battlefield",
       from: "command-zone",
       commanderTax: 0,
