@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { loadCardCache } from "../cardData/index.js";
+import { loadCardCache, resolveDecklist } from "../cardData/index.js";
 import { parseDecklist } from "../decklist/index.js";
-import { recordedTranslator } from "../effectSchema/index.js";
+import { translateCard, type CardEffects } from "../effectSchema/index.js";
 import type { GameLog } from "../gameLog/index.js";
 import type { GameView } from "../gameView/index.js";
 import { heuristicAgent, scriptedAgent, type Action, type PlayerAgent } from "../playerAgent/index.js";
@@ -21,8 +21,6 @@ function collectBatch({ deps, ...options }: Omit<RunBatchOptions, "deps"> & { de
 const cardCache = loadCardCache(
   fileURLToPath(new URL("../cardData/fixtures/oracle-cards-sample.jsonl", import.meta.url)),
 );
-/** No recorded translations: every card is played without an effect. */
-const noTranslations = recordedTranslator({});
 const decklist = parseDecklist(
   readFileSync(fileURLToPath(new URL("./fixtures/small-decklist.txt", import.meta.url)), "utf8"),
 );
@@ -55,7 +53,7 @@ function playGame(config: { seed?: number; horizon?: number; games?: number } = 
   const { gameLogs } = collectBatch({
     decklist,
     config: { seed: 1, horizon: 6, games: 1, ...config },
-    deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => scriptedAgent() },
+    deps: { cardCache, effects: new Map(), createPlayerAgent: () => scriptedAgent() },
   });
   return gameLogs[0]!;
 }
@@ -159,7 +157,7 @@ describe("runBatch", () => {
     collectBatch({
       decklist,
       config: { seed: 1, horizon: 3, games: 1 },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => playerAgent },
+      deps: { cardCache, effects: new Map(), createPlayerAgent: () => playerAgent },
     });
 
     expect(views.map((v) => [v.turn, v.horizon, v.hand.length, v.commandZone.length, v.librarySize])).toEqual([
@@ -176,7 +174,7 @@ describe("runBatch", () => {
         config: { seed: 1, horizon: 2, games: 1 },
         deps: {
           cardCache,
-          effectTranslator: noTranslations,
+          effects: new Map(),
           createPlayerAgent: () => scriptedAgent([], { mulligans }),
         },
       });
@@ -244,7 +242,7 @@ describe("runBatch", () => {
       collectBatch({
         decklist,
         config: { seed: 1, horizon: 1, games: 1 },
-        deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => playerAgent },
+        deps: { cardCache, effects: new Map(), createPlayerAgent: () => playerAgent },
       });
 
       // 7 drawn, 2 bottomed, then the turn 1 draw.
@@ -269,7 +267,7 @@ describe("runBatch", () => {
       collectBatch({
         decklist,
         config: { seed: 1, horizon: 1, games: 1 },
-        deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => playerAgent },
+        deps: { cardCache, effects: new Map(), createPlayerAgent: () => playerAgent },
       });
 
       expect(seen).toEqual([0, 1, 2]);
@@ -288,7 +286,7 @@ describe("runBatch turn rules", () => {
     const { gameLogs } = collectBatch({
       decklist: rulesDecklist,
       config: { seed, horizon, games: 1 },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => scriptedAgent(actions) },
+      deps: { cardCache, effects: new Map(), createPlayerAgent: () => scriptedAgent(actions) },
     });
     const bookkeeping = ["setup", "shuffle", "draw", "keep", "turn-start", "turn-end", "decision", "pass"];
     return gameLogs[0]!.events.filter((e) => !bookkeeping.includes(e.type));
@@ -432,7 +430,7 @@ describe("runBatch turn rules", () => {
       config: { seed: 14, horizon: 1, games: 1 },
       deps: {
         cardCache,
-        effectTranslator: noTranslations,
+        effects: new Map(),
         createPlayerAgent: () => scriptedAgent([{ type: "play-land", card: "Forest" }]),
       },
     });
@@ -462,7 +460,7 @@ describe("runBatch turn rules", () => {
     collectBatch({
       decklist: rulesDecklist,
       config: { seed: 14, horizon: 2, games: 1 },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => playerAgent },
+      deps: { cardCache, effects: new Map(), createPlayerAgent: () => playerAgent },
     });
 
     const seen = views.map((v) => [v.landPlayed, v.battlefield.map((p) => [p.card.name, p.tapped, p.summoningSick])]);
@@ -509,7 +507,7 @@ describe("runBatch commanders", () => {
     const { gameLogs } = collectBatch({
       decklist: commanderDecklist,
       config: { seed, horizon, games: 1 },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => playerAgent },
+      deps: { cardCache, effects: new Map(), createPlayerAgent: () => playerAgent },
     });
     return { log: gameLogs[0]!, views };
   }
@@ -576,7 +574,7 @@ describe("runBatch commanders", () => {
     const { gameLogs } = collectBatch({
       decklist: partners,
       config: { seed: 1, horizon: 1, games: 1 },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => playerAgent },
+      deps: { cardCache, effects: new Map(), createPlayerAgent: () => playerAgent },
     });
 
     expect(gameLogs[0]!.events[0]).toMatchObject({ commanders: ["Thrasios, Triton Hero", "Tymna the Weaver"] });
@@ -598,7 +596,7 @@ describe("runBatch with the heuristic Player agent", () => {
     const { gameLogs } = collectBatch({
       decklist,
       config: { seed: 2, horizon: 6, games: 1 },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => heuristicAgent() },
+      deps: { cardCache, effects: new Map(), createPlayerAgent: () => heuristicAgent() },
     });
     const events = gameLogs[0]!.events;
 
@@ -635,7 +633,7 @@ describe("runBatch with several Games", () => {
     return collectBatch({
       decklist,
       config: { horizon: 2, ...config },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent },
+      deps: { cardCache, effects: new Map(), createPlayerAgent },
     });
   }
 
@@ -688,7 +686,7 @@ describe("runBatch with several Games", () => {
       config: { seed: 5, horizon: 1, games: 2 },
       deps: {
         cardCache,
-        effectTranslator: noTranslations,
+        effects: new Map(),
         createPlayerAgent: () => {
           order.push("Game starts");
           return scriptedAgent();
@@ -716,7 +714,7 @@ describe("runBatch with several Games", () => {
         config: { seed: 5, horizon: 1, games: 3 },
         deps: {
           cardCache,
-          effectTranslator: noTranslations,
+          effects: new Map(),
           createPlayerAgent: failsInSecondGame,
           onGameLog: (log) => handed.push(log),
         },
@@ -746,6 +744,16 @@ describe("runBatch with several Games", () => {
 describe("runBatch card effects", () => {
   const read = (name: string) => readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), "utf8");
   const effectsDecklist = parseDecklist(read("effects-decklist.txt"));
+
+  /** The effects of the cards of the effects fixture deck, from recorded translations; no LLM is called. */
+  function effectsOf(translations: Record<string, unknown>): Map<string, CardEffects> {
+    const { commanders, cards } = resolveDecklist(effectsDecklist, cardCache);
+    const effects = new Map<string, CardEffects>();
+    for (const card of [...commanders, ...cards.map(({ cardData }) => cardData)]) {
+      effects.set(card.name, translateCard({ card, raw: translations[card.name] }));
+    }
+    return effects;
+  }
   /** Effect translations recorded for the cards of the effects fixture deck; no LLM is called. */
   const recordings = JSON.parse(read("effect-translations.json")) as Record<string, unknown>;
   const PASS: Action = { type: "pass" };
@@ -773,7 +781,7 @@ describe("runBatch card effects", () => {
     const { gameLogs } = collectBatch({
       decklist: effectsDecklist,
       config: { seed, horizon, games: 1 },
-      deps: { cardCache, effectTranslator: recordedTranslator(translations), createPlayerAgent: () => playerAgent },
+      deps: { cardCache, effects: effectsOf(translations), createPlayerAgent: () => playerAgent },
     });
     return { events: gameLogs[0]!.events, views };
   }
@@ -1117,7 +1125,7 @@ describe("runBatch cast events", () => {
     const { gameLogs } = collectBatch({
       decklist: castDecklist,
       config: { seed: 1, horizon: 6, games: 1 },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => heuristicAgent() },
+      deps: { cardCache, effects: new Map(), createPlayerAgent: () => heuristicAgent() },
     });
     return gameLogs[0]!.events.filter((e) => e.type === "cast").sort((a, b) => a.card.localeCompare(b.card));
   }

@@ -1,16 +1,15 @@
 import type { CardData } from "../cardData/index.js";
 import type { CardEffects } from "./CardEffects.js";
-import type EffectTranslator from "./EffectTranslator.js";
 import validateTranslation from "./validateTranslation.js";
 
 interface TranslateCardRequest {
   card: CardData;
-  translator: EffectTranslator;
+  /** What an effect translator returned for the card, unchecked; undefined if it had no translation. */
+  raw: unknown;
 }
 
-/** Translates a card and validates the translation, so the rules engine only ever sees a valid description. */
-export default function translateCard({ card, translator }: TranslateCardRequest): CardEffects {
-  const raw = translator.translate(card);
+/** Validates a card's translation, so the rules engine only ever sees a valid description. */
+export default function translateCard({ card, raw }: TranslateCardRequest): CardEffects {
   if (raw === undefined) return { status: "untranslated" };
   const result = validateTranslation(raw);
   if (!result.valid) {

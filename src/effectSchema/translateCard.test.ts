@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { CardData } from "../cardData/index.js";
-import recordedTranslator from "./recordedTranslator.js";
 import translateCard from "./translateCard.js";
 
 const face = (name: string) => ({ name, manaCost: "{U}", typeLine: "Instant", oracleText: "" });
@@ -28,20 +27,18 @@ const DRAW_TWO = {
 
 describe("translateCard", () => {
   it("gives a card whose recorded translation is valid its effect description", () => {
-    const translator = recordedTranslator({ Divination: { faces: [DRAW_TWO] } });
+    const raw = { faces: [DRAW_TWO] };
 
-    expect(translateCard({ card: card("Divination"), translator })).toEqual({
+    expect(translateCard({ card: card("Divination"), raw })).toEqual({
       status: "supported",
       description: DRAW_TWO.description,
     });
   });
 
   it("marks a card whose effect does not fit the schema unsupported, keeping the translator's explanation", () => {
-    const translator = recordedTranslator({
-      Brainstorm: { faces: [{ fits: false, why: "puts cards from the hand on top of the library" }] },
-    });
+    const raw = { faces: [{ fits: false, why: "puts cards from the hand on top of the library" }] };
 
-    expect(translateCard({ card: card("Brainstorm"), translator })).toEqual({
+    expect(translateCard({ card: card("Brainstorm"), raw })).toEqual({
       status: "unsupported",
       reason: "does not fit the schema",
       detail: "puts cards from the hand on top of the library",
@@ -49,9 +46,9 @@ describe("translateCard", () => {
   });
 
   it("marks a card whose translation fails validation unsupported, listing the errors", () => {
-    const translator = recordedTranslator({ Divination: { faces: [{ fits: true }] } });
+    const raw = { faces: [{ fits: true }] };
 
-    expect(translateCard({ card: card("Divination"), translator })).toEqual({
+    expect(translateCard({ card: card("Divination"), raw })).toEqual({
       status: "unsupported",
       reason: "translation failed validation",
       detail: "faces[0].description must be an object",
@@ -60,9 +57,9 @@ describe("translateCard", () => {
 
   it("plays the front face of a card with two faces and ignores the back face", () => {
     const back = { fits: false, why: "casts the back face from the graveyard" };
-    const translator = recordedTranslator({ Wear: { faces: [DRAW_TWO, back] } });
+    const raw = { faces: [DRAW_TWO, back] };
 
-    expect(translateCard({ card: card("Wear", [face("Wear"), face("Tear")]), translator })).toEqual({
+    expect(translateCard({ card: card("Wear", [face("Wear"), face("Tear")]), raw })).toEqual({
       status: "supported",
       description: DRAW_TWO.description,
     });
@@ -70,9 +67,9 @@ describe("translateCard", () => {
 
   it("marks a card unsupported when its front face does not fit, even if its back face does", () => {
     const front = { fits: false, why: "reanimates a creature" };
-    const translator = recordedTranslator({ Wear: { faces: [front, DRAW_TWO] } });
+    const raw = { faces: [front, DRAW_TWO] };
 
-    expect(translateCard({ card: card("Wear", [face("Wear"), face("Tear")]), translator })).toEqual({
+    expect(translateCard({ card: card("Wear", [face("Wear"), face("Tear")]), raw })).toEqual({
       status: "unsupported",
       reason: "does not fit the schema",
       detail: "reanimates a creature",
@@ -80,9 +77,9 @@ describe("translateCard", () => {
   });
 
   it("marks a card unsupported when the translation has a different number of faces than the card", () => {
-    const translator = recordedTranslator({ Wear: { faces: [DRAW_TWO] } });
+    const raw = { faces: [DRAW_TWO] };
 
-    expect(translateCard({ card: card("Wear", [face("Wear"), face("Tear")]), translator })).toEqual({
+    expect(translateCard({ card: card("Wear", [face("Wear"), face("Tear")]), raw })).toEqual({
       status: "unsupported",
       reason: "translation failed validation",
       detail: "the translation has 1 faces but the card has 2",
@@ -90,7 +87,7 @@ describe("translateCard", () => {
   });
 
   it("leaves a card the translator has no translation for untranslated", () => {
-    expect(translateCard({ card: card("Opt"), translator: recordedTranslator({}) })).toEqual({
+    expect(translateCard({ card: card("Opt"), raw: undefined })).toEqual({
       status: "untranslated",
     });
   });

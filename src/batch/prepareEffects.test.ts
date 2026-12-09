@@ -1,0 +1,72 @@
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { loadCardCache, resolveDecklist } from "../cardData/index.js";
+import { parseDecklist } from "../decklist/index.js";
+import { recordedTranslator, type EffectTranslator } from "../effectSchema/index.js";
+import prepareEffects from "./prepareEffects.js";
+
+const cardCache = loadCardCache(
+  fileURLToPath(new URL("../cardData/fixtures/oracle-cards-sample.jsonl", import.meta.url)),
+);
+const resolved = resolveDecklist(
+  parseDecklist("Commander\n1 Atraxa, Praetors' Voice\n\nDeck\n3 Forest\n1 Divination\n1 Sol Ring"),
+  cardCache,
+);
+
+const DRAW_TWO = {
+  faces: [
+    {
+      fits: true,
+      description: {
+        onResolve: [{ type: "draw", count: 2 }],
+        tapForMana: [],
+        entersTapped: false,
+        opponentFacing: [],
+        ignoredParts: [],
+      },
+    },
+  ],
+};
+
+describe("prepareEffects", () => {
+  it("gives every card of the Decklist, commanders included, its effects", async () => {
+    const translator = recordedTranslator({
+      Divination: DRAW_TWO,
+      "Sol Ring": { faces: [{ fits: false, why: "a recorded test translation" }] },
+    });
+
+    const effects = await prepareEffects({ resolved, translator });
+
+    expect(Object.fromEntries(effects)).toEqual({
+      "Atraxa, Praetors' Voice": { status: "untranslated" },
+      Forest: { status: "untranslated" },
+      Divination: { status: "supported", description: DRAW_TWO.faces[0]!.description },
+      "Sol Ring": { status: "unsupported", reason: "does not fit the schema", detail: "a recorded test translation" },
+    });
+  });
+
+  it("asks the translator once for a card that appears several times", async () => {
+    const asked: string[] = [];
+    const translator: EffectTranslator = {
+      translate: (card) => {
+        asked.push(card.name);
+        return Promise.resolve(undefined);
+      },
+    };
+
+    await prepareEffects({ resolved, translator });
+
+    expect(asked.sort()).toEqual(["Atraxa, Praetors' Voice", "Divination", "Forest", "Sol Ring"]);
+  });
+
+  it("fails, naming the card, when the translator fails", async () => {
+    const translator: EffectTranslator = {
+      translate: (card) =>
+        card.name === "Divination" ? Promise.reject(new Error("the API is down")) : Promise.resolve(undefined),
+    };
+
+    await expect(prepareEffects({ resolved, translator })).rejects.toThrow(
+      "Translating Divination failed: the API is down",
+    );
+  });
+});
