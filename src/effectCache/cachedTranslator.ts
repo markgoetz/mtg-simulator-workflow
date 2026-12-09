@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   effectSchemaVersion,
-  validateTranslation,
+  InvalidTranslationError,
   type EffectTranslation,
   type EffectTranslator,
 } from "../effectSchema/index.js";
@@ -21,8 +21,9 @@ interface CachedTranslatorOptions {
 /**
  * Puts a file cache in front of an effect translator. A card is translated once: its valid translation, including
  * one saying the card does not fit, is written to a file and reused until the card's oracle text or the schema
- * version changes. An invalid translation is asked for once more, then handed on unchecked and not written, so
- * `translateCard` marks the card unsupported. A translator that fails fails the call; files already written stay.
+ * version changes. A translator that rejects with an `InvalidTranslationError` is asked once more; if it fails again
+ * the error is passed on and nothing is written, so the card is unsupported. A translator that fails in any other way
+ * fails the call; files already written stay.
  */
 export default function cachedTranslator({ translator, directory }: CachedTranslatorOptions): EffectTranslator {
   return {
@@ -31,23 +32,24 @@ export default function cachedTranslator({ translator, directory }: CachedTransl
       const cached = readCachedTranslation({ file, card });
       if (cached) return cached;
 
-      let raw: unknown;
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        raw = await translator.translate(card);
-        if (raw === undefined) return undefined;
-        const result = validateTranslation(raw);
-        if (result.valid) {
-          const stored: EffectTranslation & { schemaVersion: number; oracleText: string } = {
-            schemaVersion: effectSchemaVersion,
-            oracleText: card.oracleText,
-            ...result.translation,
-          };
-          mkdirSync(directory, { recursive: true });
-          writeFileSync(file, `${JSON.stringify(stored, null, 2)}\n`);
-          return result.translation;
+      for (let attempt = 1; ; attempt++) {
+        let translation: EffectTranslation | undefined;
+        try {
+          translation = await translator.translate(card);
+        } catch (error) {
+          if (error instanceof InvalidTranslationError && attempt < 2) continue;
+          throw error;
         }
+        if (translation === undefined) return undefined;
+        const stored: EffectTranslation & { schemaVersion: number; oracleText: string } = {
+          schemaVersion: effectSchemaVersion,
+          oracleText: card.oracleText,
+          ...translation,
+        };
+        mkdirSync(directory, { recursive: true });
+        writeFileSync(file, `${JSON.stringify(stored, null, 2)}\n`);
+        return translation;
       }
-      return raw;
     },
   };
 }

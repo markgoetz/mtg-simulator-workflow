@@ -45,6 +45,19 @@ describe("prepareEffects", () => {
     });
   });
 
+  it("marks a card unsupported, keeping the errors, when its translation does not match the schema", async () => {
+    const translator = recordedTranslator({ Divination: { faces: [{ fits: true }] } });
+
+    const effects = await prepareEffects({ resolved, translator });
+
+    expect(effects.get("Divination")).toEqual({
+      status: "unsupported",
+      reason: "translation failed validation",
+      detail: "faces[0].description must be an object",
+    });
+    expect(effects.get("Sol Ring")).toEqual({ status: "untranslated" });
+  });
+
   it("asks the translator once for a card on several Decklist lines", async () => {
     const twoLines = resolveDecklist(
       parseDecklist("Commander\n1 Atraxa, Praetors' Voice\n\nDeck\n2 Forest\n1 Divination\n1 Forest"),

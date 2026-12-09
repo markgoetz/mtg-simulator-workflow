@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { CardData } from "../cardData/index.js";
-import { effectSchemaVersion, type EffectTranslator } from "../effectSchema/index.js";
+import {
+  effectSchemaVersion,
+  InvalidTranslationError,
+  type EffectTranslation,
+  type EffectTranslator,
+} from "../effectSchema/index.js";
 import cachedTranslator from "./cachedTranslator.js";
 
 const card = (name: string, oracleText = "Draw two cards."): CardData => ({
@@ -16,7 +21,7 @@ const card = (name: string, oracleText = "Draw two cards."): CardData => ({
   faces: [{ name, manaCost: "{2}{U}", typeLine: "Sorcery", oracleText }],
 });
 
-const DRAW_TWO = {
+const DRAW_TWO: EffectTranslation = {
   faces: [
     {
       fits: true,
@@ -30,11 +35,13 @@ const DRAW_TWO = {
     },
   ],
 };
-const DOES_NOT_FIT = { faces: [{ fits: false, why: "puts cards from the hand on top of the library" }] };
-const INVALID = { faces: [{ fits: true }] };
+const DOES_NOT_FIT: EffectTranslation = {
+  faces: [{ fits: false, why: "puts cards from the hand on top of the library" }],
+};
+const INVALID = new InvalidTranslationError(["faces[0].description must be an object"]);
 
 /** A translator that answers from a queue, one answer per call, and counts its calls. */
-function queued(...answers: unknown[]) {
+function queued(...answers: (EffectTranslation | Error | undefined)[]) {
   const calls: string[] = [];
   const translator: EffectTranslator = {
     translate: (c) => {
@@ -138,11 +145,11 @@ describe("cachedTranslator", () => {
     expect(read(dir, "divination.json")).toMatchObject(DRAW_TWO);
   });
 
-  it("hands over a translation that is invalid twice, writing no file", async () => {
+  it("fails with the error of a translation that is invalid twice, writing no file", async () => {
     const dir = directory();
     const { translator, calls } = queued(INVALID, INVALID, DRAW_TWO);
 
-    expect(await cachedTranslator({ translator, directory: dir }).translate(card("Divination"))).toEqual(INVALID);
+    await expect(cachedTranslator({ translator, directory: dir }).translate(card("Divination"))).rejects.toBe(INVALID);
     expect(calls).toEqual(["Divination", "Divination"]);
     expect(() => readdirSync(dir)).toThrow();
   });
