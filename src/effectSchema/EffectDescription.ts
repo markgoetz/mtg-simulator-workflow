@@ -31,4 +31,9 @@ export default interface EffectDescription {
   entersTapped: boolean;
   /** The parts of the card that only matter with opponents present; in a goldfish they do nothing. */
   opponentFacing: string[];
+  /**
+   * The parts of the card the schema cannot express, left out so they do nothing. Only parts that cannot make the
+   * deck look better than it is may be listed here (a land's condition for entering tapped is the one exception).
+   */
+  ignoredParts: string[];
 }

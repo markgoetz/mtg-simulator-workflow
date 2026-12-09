@@ -20,7 +20,7 @@ const cultivate = card("Cultivate", "Sorcery");
 
 const supported = (onResolve: Effect[]): CardEffects => ({
   status: "supported",
-  description: { onResolve, tapForMana: [], entersTapped: false, opponentFacing: [] },
+  description: { onResolve, tapForMana: [], entersTapped: false, opponentFacing: [], ignoredParts: [] },
 });
 
 /** Runs the effects with a library, a hand and the given card effects, and returns what they changed. */
