@@ -64,11 +64,11 @@ The list of card data for every card, stored on disk as a download of Scryfall's
 _Avoid_: Card database, card DB, card source
 
 **Effect schema**:
-The fixed structure a card's effect is described in so the rules engine can execute it: what happens when the card resolves (draw, search the library for a land, put a land onto the battlefield), the mana a permanent adds when tapped, whether it enters tapped, and its opponent-facing parts. Extending it is how a new kind of card becomes supported (ADR 0001).
+The fixed structure a card's effect is described in so the rules engine can execute it: what happens when the card resolves (draw, search the library for a land, put a land onto the battlefield), the mana a permanent adds when tapped, whether it enters tapped, its opponent-facing parts and its ignored parts. Extending it is how a new kind of card becomes supported (ADR 0001).
 _Avoid_: Effect format, effect DSL
 
 **Effect translation**:
-One card's oracle text expressed in the effect schema, or a statement that it does not fit, with why. It is validated against the schema before the rules engine sees it.
+One card's oracle text expressed face by face in the effect schema, each face either described or stated not to fit, with why. It is validated against the schema before the rules engine sees it.
 _Avoid_: Parsed effect, effect JSON
 
 **Effect translator**:
@@ -78,6 +78,10 @@ _Avoid_: Effect parser, card parser
 **Unsupported card**:
 A card the rules engine cannot play correctly, reported with a reason: the effect does not fit the effect schema, its translation failed validation, or it could not be found in the card cache. It is flagged in results rather than guessed at, and the rules engine refuses to cast or play it. A name missing from the card cache is also called an **Unknown card** in Decklist validation errors.
 _Avoid_: Broken card
+
+**Ignored part**:
+A part of a card that the effect schema cannot express and that is left out of its effect translation, so it does nothing in a game while the rest of the card is played. A part may be ignored only if leaving it out cannot make the deck look better than it is; the one exception is a land's condition for entering tapped, which is ignored so that the land enters untapped. A card with ignored parts is not an unsupported card.
+_Avoid_: Skipped ability, partial support
 
 **Opponent-facing card**:
 A card whose effect only matters with opponents present, such as "each opponent discards a card". It is noted in the report but is not an unsupported card; in a goldfish its opponent-facing part does nothing.

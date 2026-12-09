@@ -11,3 +11,7 @@ File naming, size limits and testing conventions: see `docs/development-standard
 ### Domain docs
 
 Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
+
+## Working preferences
+
+When a decision comes up, present the pros and cons of the options rather than only giving a recommendation. A recommendation may accompany them, but the trade-offs must be shown.
