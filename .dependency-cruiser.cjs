@@ -64,6 +64,20 @@ module.exports = {
       from: { path: "^src/effectSchema/" },
       to: { path: "^src/(?!effectSchema/|cardData/)[^/]+/" },
     },
+    {
+      name: "effect-cache-sits-between-effect-schema-and-batch",
+      severity: "error",
+      comment: "The effect cache uses the effect schema and card data only; only the CLI and batch use the cache.",
+      from: { path: "^src/effectCache/" },
+      to: { path: "^src/(?!effectCache/|effectSchema/|cardData/)[^/]+/" },
+    },
+    {
+      name: "only-cli-and-batch-import-effect-cache",
+      severity: "error",
+      comment: "The rules engine and the folders below it never read or write the effect cache.",
+      from: { path: "^src/(?!cli/|batch/|effectCache/)[^/]+" },
+      to: { path: "^src/effectCache/" },
+    },
   ],
   options: {
     tsConfig: { fileName: "tsconfig.json" },

@@ -1,22 +1,17 @@
 import type { CardData } from "../cardData/index.js";
 import type { CardEffects } from "./CardEffects.js";
-import type EffectTranslator from "./EffectTranslator.js";
-import validateTranslation from "./validateTranslation.js";
+import type EffectTranslation from "./EffectTranslation.js";
 
 interface TranslateCardRequest {
   card: CardData;
-  translator: EffectTranslator;
+  /** What an effect translator returned for the card; undefined if it had no translation. */
+  translation: EffectTranslation | undefined;
 }
 
-/** Translates a card and validates the translation, so the rules engine only ever sees a valid description. */
-export default function translateCard({ card, translator }: TranslateCardRequest): CardEffects {
-  const raw = translator.translate(card);
-  if (raw === undefined) return { status: "untranslated" };
-  const result = validateTranslation(raw);
-  if (!result.valid) {
-    return { status: "unsupported", reason: "translation failed validation", detail: result.errors.join("; ") };
-  }
-  const { faces } = result.translation;
+/** Turns a card's translation into the effects the rules engine plays: the front face's, if it fits. */
+export default function translateCard({ card, translation }: TranslateCardRequest): CardEffects {
+  if (translation === undefined) return { status: "untranslated" };
+  const { faces } = translation;
   if (faces.length !== card.faces.length) {
     const detail = `the translation has ${faces.length} faces but the card has ${card.faces.length}`;
     return { status: "unsupported", reason: "translation failed validation", detail };

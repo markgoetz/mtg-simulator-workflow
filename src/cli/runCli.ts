@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { runBatch } from "../batch/index.js";
+import { prepareEffects, runBatch } from "../batch/index.js";
 import { DEFAULT_CACHE_PATH, loadCardCache, resolveDecklist } from "../cardData/index.js";
 import { formatErrorsAsMarkdownTable, validateCommanderRules } from "../commanderRules/index.js";
 import { parseDecklist } from "../decklist/index.js";
-import { recordedTranslator } from "../effectSchema/index.js";
+import { cachedTranslator, DEFAULT_EFFECTS_DIRECTORY } from "../effectCache/index.js";
+import { recordedTranslator, type EffectTranslator } from "../effectSchema/index.js";
 import { createCommanderCastTurnTally, formatCommanderCastTurnDistribution } from "../findings/index.js";
 import { createGameLogWriter } from "../gameLog/index.js";
 import defaultLogDirectory from "./defaultLogDirectory.js";
@@ -25,11 +26,16 @@ function readDecklistFile(path: string): string {
   }
 }
 
+export interface CliDeps {
+  /** Translates the cards that have no cached translation; tests inject a fake. */
+  effectTranslator?: EffectTranslator;
+}
+
 /**
  * Runs the CLI: plays a Batch, writes one Game log per Game, and returns what to print: the Batch summary, a blank
  * line, then the commander cast turn distribution. Throws an Error with a user-facing message on failure.
  */
-export default function runCli(argv: string[]): string {
+export default async function runCli(argv: string[], deps: CliDeps = {}): Promise<string> {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
@@ -56,6 +62,16 @@ export default function runCli(argv: string[]): string {
     throw new Error(`The Decklist is not valid for Commander:\n\n${formatErrorsAsMarkdownTable(errors)}`);
   }
 
+  // Every card is translated before the results folder is touched, so a translator that fails (no API, say) leaves
+  // the Game logs of an earlier run alone. Cards without a cached translation stay untranslated until #9 adds the LLM.
+  const effects = await prepareEffects({
+    resolved: resolveDecklist(decklist, cardCache),
+    translator: cachedTranslator({
+      translator: deps.effectTranslator ?? recordedTranslator({}),
+      directory: DEFAULT_EFFECTS_DIRECTORY,
+    }),
+  });
+
   // The default directory belongs to this Decklist file and seed, so playing them again starts it from scratch; a
   // directory given by --logs is the user's, so it is never emptied. Either is ready before the first Game is played.
   const directory = values.logs ?? defaultLogDirectory({ decklistPath: path, seed: config.seed });
@@ -74,8 +90,7 @@ export default function runCli(argv: string[]): string {
       deps: {
         cardCache,
         createPlayerAgent,
-        // No effect translations yet (the LLM effect translator is #9), so every card is played without an effect.
-        effectTranslator: recordedTranslator({}),
+        effects,
         onGameLog: (log) => {
           try {
             writeGameLog(log);

@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { loadCardCache } from "../cardData/index.js";
+import { loadCardCache, resolveDecklist } from "../cardData/index.js";
 import { parseDecklist } from "../decklist/index.js";
 import { recordedTranslator } from "../effectSchema/index.js";
 import type { GameLog } from "../gameLog/index.js";
 import type { GameView } from "../gameView/index.js";
 import { heuristicAgent, scriptedAgent, type Action, type PlayerAgent } from "../playerAgent/index.js";
+import prepareEffects from "./prepareEffects.js";
 import runBatch, { type BatchDeps, type RunBatchOptions } from "./runBatch.js";
 import { MAX_ACTIONS_PER_TURN } from "./playGame.js";
 import { MAX_GAMES, MAX_SEED } from "./validateBatchConfig.js";
@@ -21,8 +22,6 @@ function collectBatch({ deps, ...options }: Omit<RunBatchOptions, "deps"> & { de
 const cardCache = loadCardCache(
   fileURLToPath(new URL("../cardData/fixtures/oracle-cards-sample.jsonl", import.meta.url)),
 );
-/** No recorded translations: every card is played without an effect. */
-const noTranslations = recordedTranslator({});
 const decklist = parseDecklist(
   readFileSync(fileURLToPath(new URL("./fixtures/small-decklist.txt", import.meta.url)), "utf8"),
 );
@@ -55,7 +54,7 @@ function playGame(config: { seed?: number; horizon?: number; games?: number } = 
   const { gameLogs } = collectBatch({
     decklist,
     config: { seed: 1, horizon: 6, games: 1, ...config },
-    deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => scriptedAgent() },
+    deps: { cardCache, effects: new Map(), createPlayerAgent: () => scriptedAgent() },
   });
   return gameLogs[0]!;
 }
@@ -159,7 +158,7 @@ describe("runBatch", () => {
     collectBatch({
       decklist,
       config: { seed: 1, horizon: 3, games: 1 },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => playerAgent },
+      deps: { cardCache, effects: new Map(), createPlayerAgent: () => playerAgent },
     });
 
     expect(views.map((v) => [v.turn, v.horizon, v.hand.length, v.commandZone.length, v.librarySize])).toEqual([
@@ -176,7 +175,7 @@ describe("runBatch", () => {
         config: { seed: 1, horizon: 2, games: 1 },
         deps: {
           cardCache,
-          effectTranslator: noTranslations,
+          effects: new Map(),
           createPlayerAgent: () => scriptedAgent([], { mulligans }),
         },
       });
@@ -244,7 +243,7 @@ describe("runBatch", () => {
       collectBatch({
         decklist,
         config: { seed: 1, horizon: 1, games: 1 },
-        deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => playerAgent },
+        deps: { cardCache, effects: new Map(), createPlayerAgent: () => playerAgent },
       });
 
       // 7 drawn, 2 bottomed, then the turn 1 draw.
@@ -269,7 +268,7 @@ describe("runBatch", () => {
       collectBatch({
         decklist,
         config: { seed: 1, horizon: 1, games: 1 },
-        deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => playerAgent },
+        deps: { cardCache, effects: new Map(), createPlayerAgent: () => playerAgent },
       });
 
       expect(seen).toEqual([0, 1, 2]);
@@ -288,7 +287,7 @@ describe("runBatch turn rules", () => {
     const { gameLogs } = collectBatch({
       decklist: rulesDecklist,
       config: { seed, horizon, games: 1 },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => scriptedAgent(actions) },
+      deps: { cardCache, effects: new Map(), createPlayerAgent: () => scriptedAgent(actions) },
     });
     const bookkeeping = ["setup", "shuffle", "draw", "keep", "turn-start", "turn-end", "decision", "pass"];
     return gameLogs[0]!.events.filter((e) => !bookkeeping.includes(e.type));
@@ -432,7 +431,7 @@ describe("runBatch turn rules", () => {
       config: { seed: 14, horizon: 1, games: 1 },
       deps: {
         cardCache,
-        effectTranslator: noTranslations,
+        effects: new Map(),
         createPlayerAgent: () => scriptedAgent([{ type: "play-land", card: "Forest" }]),
       },
     });
@@ -462,7 +461,7 @@ describe("runBatch turn rules", () => {
     collectBatch({
       decklist: rulesDecklist,
       config: { seed: 14, horizon: 2, games: 1 },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => playerAgent },
+      deps: { cardCache, effects: new Map(), createPlayerAgent: () => playerAgent },
     });
 
     const seen = views.map((v) => [v.landPlayed, v.battlefield.map((p) => [p.card.name, p.tapped, p.summoningSick])]);
@@ -509,7 +508,7 @@ describe("runBatch commanders", () => {
     const { gameLogs } = collectBatch({
       decklist: commanderDecklist,
       config: { seed, horizon, games: 1 },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => playerAgent },
+      deps: { cardCache, effects: new Map(), createPlayerAgent: () => playerAgent },
     });
     return { log: gameLogs[0]!, views };
   }
@@ -576,7 +575,7 @@ describe("runBatch commanders", () => {
     const { gameLogs } = collectBatch({
       decklist: partners,
       config: { seed: 1, horizon: 1, games: 1 },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => playerAgent },
+      deps: { cardCache, effects: new Map(), createPlayerAgent: () => playerAgent },
     });
 
     expect(gameLogs[0]!.events[0]).toMatchObject({ commanders: ["Thrasios, Triton Hero", "Tymna the Weaver"] });
@@ -598,7 +597,7 @@ describe("runBatch with the heuristic Player agent", () => {
     const { gameLogs } = collectBatch({
       decklist,
       config: { seed: 2, horizon: 6, games: 1 },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => heuristicAgent() },
+      deps: { cardCache, effects: new Map(), createPlayerAgent: () => heuristicAgent() },
     });
     const events = gameLogs[0]!.events;
 
@@ -635,7 +634,7 @@ describe("runBatch with several Games", () => {
     return collectBatch({
       decklist,
       config: { horizon: 2, ...config },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent },
+      deps: { cardCache, effects: new Map(), createPlayerAgent },
     });
   }
 
@@ -688,7 +687,7 @@ describe("runBatch with several Games", () => {
       config: { seed: 5, horizon: 1, games: 2 },
       deps: {
         cardCache,
-        effectTranslator: noTranslations,
+        effects: new Map(),
         createPlayerAgent: () => {
           order.push("Game starts");
           return scriptedAgent();
@@ -716,7 +715,7 @@ describe("runBatch with several Games", () => {
         config: { seed: 5, horizon: 1, games: 3 },
         deps: {
           cardCache,
-          effectTranslator: noTranslations,
+          effects: new Map(),
           createPlayerAgent: failsInSecondGame,
           onGameLog: (log) => handed.push(log),
         },
@@ -746,6 +745,14 @@ describe("runBatch with several Games", () => {
 describe("runBatch card effects", () => {
   const read = (name: string) => readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), "utf8");
   const effectsDecklist = parseDecklist(read("effects-decklist.txt"));
+
+  /** The effects of the cards of the effects fixture deck, from recorded translations; no LLM is called. */
+  const effectsOf = (translations: Record<string, unknown>) =>
+    prepareEffects({
+      resolved: resolveDecklist(effectsDecklist, cardCache),
+      translator: recordedTranslator(translations),
+    });
+
   /** Effect translations recorded for the cards of the effects fixture deck; no LLM is called. */
   const recordings = JSON.parse(read("effect-translations.json")) as Record<string, unknown>;
   const PASS: Action = { type: "pass" };
@@ -760,7 +767,7 @@ describe("runBatch card effects", () => {
   }
 
   /** Plays the effects fixture deck with recorded translations, recording the Game view at each decision. */
-  function play({ seed, horizon, actions, translations = recordings }: Play) {
+  async function play({ seed, horizon, actions, translations = recordings }: Play) {
     const views: GameView[] = [];
     const agent = scriptedAgent(actions);
     const playerAgent: PlayerAgent = {
@@ -773,7 +780,7 @@ describe("runBatch card effects", () => {
     const { gameLogs } = collectBatch({
       decklist: effectsDecklist,
       config: { seed, horizon, games: 1 },
-      deps: { cardCache, effectTranslator: recordedTranslator(translations), createPlayerAgent: () => playerAgent },
+      deps: { cardCache, effects: await effectsOf(translations), createPlayerAgent: () => playerAgent },
     });
     return { events: gameLogs[0]!.events, views };
   }
@@ -801,8 +808,8 @@ describe("runBatch card effects", () => {
 
   const illegal = (events: GameLog["events"]) => events.filter((e) => e.type === "illegal-action");
 
-  it("records the unsupported, ignored-parts and opponent-facing cards, with their reasons, before the Game starts", () => {
-    const { events } = play({ seed: 3, horizon: 1, actions: [] });
+  it("records the unsupported, ignored-parts and opponent-facing cards, with their reasons, before the Game starts", async () => {
+    const { events } = await play({ seed: 3, horizon: 1, actions: [] });
     const setup = events.filter((e) => e.turn === 0 && !["draw", "keep"].includes(e.type));
 
     expect(setup.map((e) => e.type)).toEqual([
@@ -832,8 +839,8 @@ describe("runBatch card effects", () => {
 
   // Seed 29: opening hand Arcane Signet, Forest, Sol Ring, Forest, Island, Forest, Birds of Paradise;
   // then draws Island, Divination, Forest, Rhystic Study.
-  it("pays with the mana that ramp permanents add: two colourless from Sol Ring, a commander colour from Arcane Signet", () => {
-    const { events } = play({
+  it("pays with the mana that ramp permanents add: two colourless from Sol Ring, a commander colour from Arcane Signet", async () => {
+    const { events } = await play({
       seed: 29,
       horizon: 2,
       actions: [land("Forest"), cast("Sol Ring"), PASS, land("Forest"), cast("Arcane Signet"), cast("Divination")],
@@ -860,8 +867,8 @@ describe("runBatch card effects", () => {
     ]);
   });
 
-  it("draws the cards a card-draw spell says, paying with a mana creature once it has lost summoning sickness", () => {
-    const { events } = play({
+  it("draws the cards a card-draw spell says, paying with a mana creature once it has lost summoning sickness", async () => {
+    const { events } = await play({
       seed: 29,
       horizon: 2,
       actions: [land("Forest"), cast("Birds of Paradise"), cast("Sol Ring"), PASS, land("Island"), cast("Divination")],
@@ -885,8 +892,8 @@ describe("runBatch card effects", () => {
   // Seed 13: opening hand Island, Arcane Signet, Forest, Birds of Paradise, Forest, Cultivate, Forest; then draws
   // Jötun Grunt and Forest, leaving Island, Rhystic Study, Forest, Brainstorm, Divination, Growth Spiral, Forest,
   // Forest, Forest, Sol Ring in the library.
-  it("searches the library for basic lands, puts one onto the battlefield tapped and one into the hand, then shuffles", () => {
-    const { events, views } = play({
+  it("searches the library for basic lands, puts one onto the battlefield tapped and one into the hand, then shuffles", async () => {
+    const { events, views } = await play({
       seed: 13,
       horizon: 2,
       actions: [land("Forest"), cast("Birds of Paradise"), PASS, land("Forest"), cast("Cultivate"), PASS],
@@ -919,8 +926,8 @@ describe("runBatch card effects", () => {
 
   // Seed 15: opening hand Growth Spiral, Island, Brainstorm, Forest, Forest, Jötun Grunt, Sol Ring; then draws
   // Forest and Cultivate, with Arcane Signet next.
-  it("puts a land from the hand onto the battlefield untapped, ready to pay for another spell", () => {
-    const { events } = play({
+  it("puts a land from the hand onto the battlefield untapped, ready to pay for another spell", async () => {
+    const { events } = await play({
       seed: 15,
       horizon: 2,
       actions: [land("Island"), PASS, land("Forest"), cast("Growth Spiral"), cast("Sol Ring")],
@@ -936,8 +943,8 @@ describe("runBatch card effects", () => {
   });
 
   // Seed 12: opening hand Island, Forest, Rhystic Study, Sol Ring, Jötun Grunt, Forest, Divination; draws Birds.
-  it("casts an opponent-facing card whose opponent-facing part does nothing, noting it rather than marking it unsupported", () => {
-    const { events, views } = play({
+  it("casts an opponent-facing card whose opponent-facing part does nothing, noting it rather than marking it unsupported", async () => {
+    const { events, views } = await play({
       seed: 12,
       horizon: 2,
       actions: [land("Island"), cast("Sol Ring"), PASS, land("Forest"), cast("Rhystic Study"), PASS],
@@ -957,22 +964,25 @@ describe("runBatch card effects", () => {
   it.each([
     [3, "Brainstorm", "does not fit the schema"],
     [12, "Jötun Grunt", "translation failed validation"],
-  ])("with seed %s, refuses to cast the unsupported card %s, leaving the Game unchanged", (seed, card, reason) => {
-    const { events, views } = play({ seed, horizon: 1, actions: [land("Island"), cast(card)] });
+  ])(
+    "with seed %s, refuses to cast the unsupported card %s, leaving the Game unchanged",
+    async (seed, card, reason) => {
+      const { events, views } = await play({ seed, horizon: 1, actions: [land("Island"), cast(card)] });
 
-    expect(illegal(events)).toEqual([
-      expect.objectContaining({ action: "cast", card, reason: `${card} is an unsupported card: ${reason}` }),
-    ]);
-    expect(events.filter((e) => e.type === "mana-spent")).toEqual([]);
-    const last = views.at(-1)!;
-    expect(last.hand.map((c) => c.name)).toContain(card);
-    expect(last.battlefield.map((p) => [p.card.name, p.tapped])).toEqual([["Island", false]]);
-    expect(last.castable.map((c) => c.card.name)).toEqual(["Sol Ring"]);
-  });
+      expect(illegal(events)).toEqual([
+        expect.objectContaining({ action: "cast", card, reason: `${card} is an unsupported card: ${reason}` }),
+      ]);
+      expect(events.filter((e) => e.type === "mana-spent")).toEqual([]);
+      const last = views.at(-1)!;
+      expect(last.hand.map((c) => c.name)).toContain(card);
+      expect(last.battlefield.map((p) => [p.card.name, p.tapped])).toEqual([["Island", false]]);
+      expect(last.castable.map((c) => c.card.name)).toEqual(["Sol Ring"]);
+    },
+  );
 
-  it("refuses to play a land whose effect does not fit the schema", () => {
+  it("refuses to play a land whose effect does not fit the schema", async () => {
     const translations = { ...recordings, Forest: oneFace({ fits: false, why: "a recorded test translation" }) };
-    const { events } = play({ seed: 29, horizon: 1, actions: [land("Forest")], translations });
+    const { events } = await play({ seed: 29, horizon: 1, actions: [land("Forest")], translations });
 
     expect(illegal(events)).toEqual([
       expect.objectContaining({
@@ -983,10 +993,15 @@ describe("runBatch card effects", () => {
     ]);
   });
 
-  it("puts a permanent whose translation says it enters tapped onto the battlefield tapped", () => {
+  it("puts a permanent whose translation says it enters tapped onto the battlefield tapped", async () => {
     const solRing = { onResolve: [], tapForMana: ["C", "C"], entersTapped: true, opponentFacing: [], ignoredParts: [] };
     const translations = { ...recordings, "Sol Ring": oneFace({ fits: true, description: solRing }) };
-    const { views } = play({ seed: 12, horizon: 2, actions: [land("Island"), cast("Sol Ring"), PASS], translations });
+    const { views } = await play({
+      seed: 12,
+      horizon: 2,
+      actions: [land("Island"), cast("Sol Ring"), PASS],
+      translations,
+    });
 
     const solRingTapped = (view: GameView) => view.battlefield.find((p) => p.card.name === "Sol Ring")?.tapped;
     expect(views.map((v) => [v.turn, solRingTapped(v)])).toEqual([
@@ -1013,9 +1028,9 @@ describe("runBatch card effects", () => {
       },
     });
 
-  it("carries out the effects of a land as it is played", () => {
+  it("carries out the effects of a land as it is played", async () => {
     const translations = { ...recordings, Forest: drawingLand("G") };
-    const { events } = play({ seed: 29, horizon: 1, actions: [land("Forest")], translations });
+    const { events } = await play({ seed: 29, horizon: 1, actions: [land("Forest")], translations });
 
     const at = events.findIndex((e) => e.type === "play-land");
     expect(events.slice(at, at + 2).map((e) => [e.type, "card" in e ? e.card : undefined])).toEqual([
@@ -1024,10 +1039,10 @@ describe("runBatch card effects", () => {
     ]);
   });
 
-  it("carries out the effects of a land that a search puts onto the battlefield", () => {
+  it("carries out the effects of a land that a search puts onto the battlefield", async () => {
     const translations = { ...recordings, Island: drawingLand("U") };
     const actions = [land("Forest"), cast("Birds of Paradise"), PASS, land("Forest"), cast("Cultivate"), PASS];
-    const { events } = play({ seed: 13, horizon: 2, actions, translations });
+    const { events } = await play({ seed: 13, horizon: 2, actions, translations });
 
     expect(afterCast(events, "Cultivate").map((e) => [e.type, "card" in e ? e.card : undefined])).toEqual([
       ["search-library", "Cultivate"],
@@ -1038,9 +1053,9 @@ describe("runBatch card effects", () => {
     ]);
   });
 
-  it("carries out the effects of a land that is put onto the battlefield from the hand", () => {
+  it("carries out the effects of a land that is put onto the battlefield from the hand", async () => {
     const translations = { ...recordings, Forest: drawingLand("G") };
-    const { events } = play({
+    const { events } = await play({
       seed: 15,
       horizon: 2,
       actions: [land("Island"), PASS, land("Forest"), cast("Growth Spiral")],
@@ -1056,16 +1071,16 @@ describe("runBatch card effects", () => {
     ]);
   });
 
-  it("does not fetch an unsupported card with a search, taking the next matching card instead", () => {
+  it("does not fetch an unsupported card with a search, taking the next matching card instead", async () => {
     const translations = { ...recordings, Island: oneFace({ fits: false, why: "a recorded test translation" }) };
     const actions = [land("Forest"), cast("Birds of Paradise"), PASS, land("Forest"), cast("Cultivate"), PASS];
-    const { events } = play({ seed: 13, horizon: 2, actions, translations });
+    const { events } = await play({ seed: 13, horizon: 2, actions, translations });
 
     expect(illegal(events)).toEqual([]);
     expect(afterCast(events, "Cultivate")[0]).toMatchObject({ type: "search-library", found: ["Forest", "Forest"] });
   });
 
-  it("finds only the matching cards the library holds when a search asks for more", () => {
+  it("finds only the matching cards the library holds when a search asks for more", async () => {
     const search = {
       type: "search-library",
       filter: "basic-land",
@@ -1080,7 +1095,7 @@ describe("runBatch card effects", () => {
     };
     const translations = { ...recordings, Cultivate: oneFace({ fits: true, description: cultivate }) };
     const actions = [land("Forest"), cast("Birds of Paradise"), PASS, land("Forest"), cast("Cultivate"), PASS];
-    const { events } = play({ seed: 13, horizon: 2, actions, translations });
+    const { events } = await play({ seed: 13, horizon: 2, actions, translations });
 
     // Seed 13's library holds five basic lands (Island and four Forests) when Cultivate resolves.
     const after = afterCast(events, "Cultivate");
@@ -1091,12 +1106,12 @@ describe("runBatch card effects", () => {
     expect(after.filter((e) => e.type === "put-into-hand")).toHaveLength(5);
   });
 
-  it("puts only the matching lands the hand holds onto the battlefield when it asks for more", () => {
+  it("puts only the matching lands the hand holds onto the battlefield when it asks for more", async () => {
     const put = { type: "put-onto-battlefield", from: "hand", filter: "land", count: 9, tapped: false };
     const spiral = { onResolve: [put], tapForMana: [], entersTapped: false, opponentFacing: [], ignoredParts: [] };
     const translations = { ...recordings, "Growth Spiral": oneFace({ fits: true, description: spiral }) };
     const actions = [land("Island"), PASS, land("Forest"), cast("Growth Spiral")];
-    const { events } = play({ seed: 15, horizon: 2, actions, translations });
+    const { events } = await play({ seed: 15, horizon: 2, actions, translations });
 
     // Seed 15: Island and one Forest are played, leaving two Forests in the hand.
     const after = afterCast(events, "Growth Spiral");
@@ -1117,7 +1132,7 @@ describe("runBatch cast events", () => {
     const { gameLogs } = collectBatch({
       decklist: castDecklist,
       config: { seed: 1, horizon: 6, games: 1 },
-      deps: { cardCache, effectTranslator: noTranslations, createPlayerAgent: () => heuristicAgent() },
+      deps: { cardCache, effects: new Map(), createPlayerAgent: () => heuristicAgent() },
     });
     return gameLogs[0]!.events.filter((e) => e.type === "cast").sort((a, b) => a.card.localeCompare(b.card));
   }
