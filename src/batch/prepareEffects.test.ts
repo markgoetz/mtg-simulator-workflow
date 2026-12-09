@@ -45,7 +45,11 @@ describe("prepareEffects", () => {
     });
   });
 
-  it("asks the translator once for a card that appears several times", async () => {
+  it("asks the translator once for a card on several Decklist lines", async () => {
+    const twoLines = resolveDecklist(
+      parseDecklist("Commander\n1 Atraxa, Praetors' Voice\n\nDeck\n2 Forest\n1 Divination\n1 Forest"),
+      cardCache,
+    );
     const asked: string[] = [];
     const translator: EffectTranslator = {
       translate: (card) => {
@@ -54,9 +58,10 @@ describe("prepareEffects", () => {
       },
     };
 
-    await prepareEffects({ resolved, translator });
+    await prepareEffects({ resolved: twoLines, translator });
 
-    expect(asked.sort()).toEqual(["Atraxa, Praetors' Voice", "Divination", "Forest", "Sol Ring"]);
+    expect(twoLines.cards.filter((c) => c.cardData.name === "Forest")).toHaveLength(2);
+    expect(asked.sort()).toEqual(["Atraxa, Praetors' Voice", "Divination", "Forest"]);
   });
 
   it("fails, naming the card, when the translator fails", async () => {
