@@ -6,7 +6,8 @@ export type {
   ManaOption,
   ManaSymbol,
 } from "./EffectDescription.js";
-export type { default as EffectTranslation } from "./EffectTranslation.js";
+export type { default as EffectTranslation, FaceTranslation } from "./EffectTranslation.js";
+export { default as effectSchemaVersion } from "./effectSchemaVersion.js";
 export type { default as EffectTranslator } from "./EffectTranslator.js";
 export { default as recordedTranslator } from "./recordedTranslator.js";
 export { default as translateCard } from "./translateCard.js";

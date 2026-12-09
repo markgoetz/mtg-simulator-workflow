@@ -7,6 +7,8 @@ export type GameLogEventBody =
   | { type: "unsupported-card"; turn: number; card: string; reason: string; detail: string }
   // Recorded at setup for each Opponent-facing card: the parts that do nothing in a goldfish.
   | { type: "opponent-facing-card"; turn: number; card: string; parts: string[] }
+  // Recorded at setup for each card with Ignored parts: the parts the effect schema cannot express, left out.
+  | { type: "ignored-parts-card"; turn: number; card: string; parts: string[] }
   | { type: "shuffle"; turn: number; library: string[] }
   | { type: "draw"; turn: number; card: string }
   | { type: "keep"; turn: number; mulligansTaken: number }

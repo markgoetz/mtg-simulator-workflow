@@ -16,7 +16,13 @@ export default function translateCard({ card, translator }: TranslateCardRequest
   if (!result.valid) {
     return { status: "unsupported", reason: "translation failed validation", detail: result.errors.join("; ") };
   }
-  const { translation } = result;
-  if (!translation.fits) return { status: "unsupported", reason: "does not fit the schema", detail: translation.why };
-  return { status: "supported", description: translation.description };
+  const { faces } = result.translation;
+  if (faces.length !== card.faces.length) {
+    const detail = `the translation has ${faces.length} faces but the card has ${card.faces.length}`;
+    return { status: "unsupported", reason: "translation failed validation", detail };
+  }
+  // The rules engine plays the front face; the other faces wait for #55.
+  const front = faces[0]!;
+  if (!front.fits) return { status: "unsupported", reason: "does not fit the schema", detail: front.why };
+  return { status: "supported", description: front.description };
 }

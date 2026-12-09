@@ -19,7 +19,13 @@ const signetEffects = new Map<string, CardEffects>([
     "Arcane Signet",
     {
       status: "supported",
-      description: { onResolve: [], tapForMana: ["commander-identity"], entersTapped: false, opponentFacing: [] },
+      description: {
+        onResolve: [],
+        tapForMana: ["commander-identity"],
+        entersTapped: false,
+        opponentFacing: [],
+        ignoredParts: [],
+      },
     },
   ],
 ]);

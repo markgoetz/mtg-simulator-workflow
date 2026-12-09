@@ -801,30 +801,32 @@ describe("runBatch card effects", () => {
 
   const illegal = (events: GameLog["events"]) => events.filter((e) => e.type === "illegal-action");
 
-  it("records the unsupported cards with their reasons, and the opponent-facing cards, before the Game starts", () => {
+  it("records the unsupported, ignored-parts and opponent-facing cards, with their reasons, before the Game starts", () => {
     const { events } = play({ seed: 3, horizon: 1, actions: [] });
     const setup = events.filter((e) => e.turn === 0 && !["draw", "keep"].includes(e.type));
 
     expect(setup.map((e) => e.type)).toEqual([
       "setup",
+      "ignored-parts-card",
       "unsupported-card",
       "opponent-facing-card",
       "unsupported-card",
       "shuffle",
     ]);
-    expect(setup[1]).toMatchObject({
+    expect(setup[1]).toMatchObject({ card: "Birds of Paradise", parts: ["Flying"] });
+    expect(setup[2]).toMatchObject({
       card: "Brainstorm",
       reason: "does not fit the schema",
       detail: "puts two cards from the hand on top of the library",
     });
-    expect(setup[2]).toMatchObject({
+    expect(setup[3]).toMatchObject({
       card: "Rhystic Study",
       parts: ["Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."],
     });
-    expect(setup[3]).toMatchObject({
+    expect(setup[4]).toMatchObject({
       card: "Jötun Grunt",
       reason: "translation failed validation",
-      detail: 'description.onResolve[0].type must be one of "draw", "search-library", "put-onto-battlefield"',
+      detail: 'faces[0].description.onResolve[0].type must be one of "draw", "search-library", "put-onto-battlefield"',
     });
   });
 
@@ -969,7 +971,7 @@ describe("runBatch card effects", () => {
   });
 
   it("refuses to play a land whose effect does not fit the schema", () => {
-    const translations = { ...recordings, Forest: { fits: false, why: "a recorded test translation" } };
+    const translations = { ...recordings, Forest: oneFace({ fits: false, why: "a recorded test translation" }) };
     const { events } = play({ seed: 29, horizon: 1, actions: [land("Forest")], translations });
 
     expect(illegal(events)).toEqual([
@@ -982,8 +984,8 @@ describe("runBatch card effects", () => {
   });
 
   it("puts a permanent whose translation says it enters tapped onto the battlefield tapped", () => {
-    const solRing = { onResolve: [], tapForMana: ["C", "C"], entersTapped: true, opponentFacing: [] };
-    const translations = { ...recordings, "Sol Ring": { fits: true, description: solRing } };
+    const solRing = { onResolve: [], tapForMana: ["C", "C"], entersTapped: true, opponentFacing: [], ignoredParts: [] };
+    const translations = { ...recordings, "Sol Ring": oneFace({ fits: true, description: solRing }) };
     const { views } = play({ seed: 12, horizon: 2, actions: [land("Island"), cast("Sol Ring"), PASS], translations });
 
     const solRingTapped = (view: GameView) => view.battlefield.find((p) => p.card.name === "Sol Ring")?.tapped;
@@ -995,16 +997,21 @@ describe("runBatch card effects", () => {
     ]);
   });
 
+  /** A recorded translation of a card with one face. */
+  const oneFace = (face: object) => ({ faces: [face] });
+
   /** A recorded translation for a land that draws a card as it enters and taps for the colour. */
-  const drawingLand = (colour: string) => ({
-    fits: true,
-    description: {
-      onResolve: [{ type: "draw", count: 1 }],
-      tapForMana: [colour],
-      entersTapped: false,
-      opponentFacing: [],
-    },
-  });
+  const drawingLand = (colour: string) =>
+    oneFace({
+      fits: true,
+      description: {
+        onResolve: [{ type: "draw", count: 1 }],
+        tapForMana: [colour],
+        entersTapped: false,
+        opponentFacing: [],
+        ignoredParts: [],
+      },
+    });
 
   it("carries out the effects of a land as it is played", () => {
     const translations = { ...recordings, Forest: drawingLand("G") };
@@ -1050,7 +1057,7 @@ describe("runBatch card effects", () => {
   });
 
   it("does not fetch an unsupported card with a search, taking the next matching card instead", () => {
-    const translations = { ...recordings, Island: { fits: false, why: "a recorded test translation" } };
+    const translations = { ...recordings, Island: oneFace({ fits: false, why: "a recorded test translation" }) };
     const actions = [land("Forest"), cast("Birds of Paradise"), PASS, land("Forest"), cast("Cultivate"), PASS];
     const { events } = play({ seed: 13, horizon: 2, actions, translations });
 
@@ -1064,8 +1071,14 @@ describe("runBatch card effects", () => {
       filter: "basic-land",
       put: Array.from({ length: 7 }, () => ({ zone: "hand" })),
     };
-    const cultivate = { onResolve: [search], tapForMana: [], entersTapped: false, opponentFacing: [] };
-    const translations = { ...recordings, Cultivate: { fits: true, description: cultivate } };
+    const cultivate = {
+      onResolve: [search],
+      tapForMana: [],
+      entersTapped: false,
+      opponentFacing: [],
+      ignoredParts: [],
+    };
+    const translations = { ...recordings, Cultivate: oneFace({ fits: true, description: cultivate }) };
     const actions = [land("Forest"), cast("Birds of Paradise"), PASS, land("Forest"), cast("Cultivate"), PASS];
     const { events } = play({ seed: 13, horizon: 2, actions, translations });
 
@@ -1080,8 +1093,8 @@ describe("runBatch card effects", () => {
 
   it("puts only the matching lands the hand holds onto the battlefield when it asks for more", () => {
     const put = { type: "put-onto-battlefield", from: "hand", filter: "land", count: 9, tapped: false };
-    const spiral = { onResolve: [put], tapForMana: [], entersTapped: false, opponentFacing: [] };
-    const translations = { ...recordings, "Growth Spiral": { fits: true, description: spiral } };
+    const spiral = { onResolve: [put], tapForMana: [], entersTapped: false, opponentFacing: [], ignoredParts: [] };
+    const translations = { ...recordings, "Growth Spiral": oneFace({ fits: true, description: spiral }) };
     const actions = [land("Island"), PASS, land("Forest"), cast("Growth Spiral")];
     const { events } = play({ seed: 15, horizon: 2, actions, translations });
 
