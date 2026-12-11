@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CardType } from "../cardData/index.js";
 import type { GameLog, GameLogEvent } from "../gameLog/index.js";
-import createCreatureSpellTally from "./createCreatureSpellTally.js";
-import createInstantOrSorcerySpellTally from "./createInstantOrSorcerySpellTally.js";
-import createOtherPermanentSpellTally from "./createOtherPermanentSpellTally.js";
+import createSpellTally from "./createSpellTally.js";
 
 type Cast = { turn: number; cardTypes: CardType[]; from?: "hand" | "command-zone" };
 
@@ -48,27 +46,27 @@ const casts: Cast[] = [
   { turn: 3, cardTypes: ["Kindred", "Sorcery"] },
 ];
 
-describe("spell tallies", () => {
+describe("createSpellTally", () => {
   it("count artifact and enchantment creatures as creatures only", () => {
-    const tally = createCreatureSpellTally();
+    const tally = createSpellTally("creature");
     tally.add(gameLog({ casts }));
     expect(tally.distribution()).toEqual({ games: 1, turns: [every(1, 2), every(2, 3), every(3, 3)] });
   });
 
   it("count artifacts, enchantments, planeswalkers and battles as other permanents", () => {
-    const tally = createOtherPermanentSpellTally();
+    const tally = createSpellTally("otherPermanent");
     tally.add(gameLog({ casts }));
     expect(tally.distribution()).toEqual({ games: 1, turns: [every(1, 0), every(2, 4), every(3, 4)] });
   });
 
   it("count instants and sorceries together", () => {
-    const tally = createInstantOrSorcerySpellTally();
+    const tally = createSpellTally("instantOrSorcery");
     tally.add(gameLog({ casts }));
     expect(tally.distribution()).toEqual({ games: 1, turns: [every(1, 0), every(2, 0), every(3, 3)] });
   });
 
   it("count a commander cast from the command zone", () => {
-    const tally = createCreatureSpellTally();
+    const tally = createSpellTally("creature");
     tally.add(gameLog({ horizon: 1, casts: [{ turn: 1, cardTypes: ["Creature"], from: "command-zone" }] }));
     expect(tally.distribution().turns).toEqual([every(1, 1)]);
   });
@@ -84,13 +82,13 @@ describe("spell tallies", () => {
       tapped: false,
       seq: 1,
     });
-    const tally = createOtherPermanentSpellTally();
+    const tally = createSpellTally("otherPermanent");
     tally.add(log);
     expect(tally.distribution().turns).toEqual([every(1, 0)]);
   });
 
   it("summarise each turn across Games, counting a Game with no spell as 0", () => {
-    const tally = createCreatureSpellTally();
+    const tally = createSpellTally("creature");
     tally.add(gameLog({ gameNumber: 1, horizon: 1, casts: [{ turn: 1, cardTypes: ["Creature"] }] }));
     tally.add(gameLog({ gameNumber: 2, horizon: 1 }));
     expect(tally.distribution()).toEqual({
