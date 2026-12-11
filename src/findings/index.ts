@@ -8,3 +8,5 @@ export { default as createLandCountTally } from "./createLandCountTally.js";
 export { default as createManaSpentTally } from "./createManaSpentTally.js";
 export type { PerTurnDistribution, PerTurnTally } from "./createPerTurnTally.js";
 export type { CountSummary } from "./summarizeCounts.js";
+export { default as createSpellTally } from "./createSpellTally.js";
+export type { SpellGroup } from "./createSpellTally.js";
