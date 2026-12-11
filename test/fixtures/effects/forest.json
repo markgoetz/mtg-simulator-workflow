@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "oracleText": "({T}: Add {G}.)",
+  "faces": [
+    {
+      "fits": true,
+      "description": {
+        "onResolve": [],
+        "tapForMana": ["G"],
+        "entersTapped": false,
+        "opponentFacing": [],
+        "ignoredParts": []
+      }
+    }
+  ]
+}

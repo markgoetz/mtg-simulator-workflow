@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "oracleText": "Flying, vigilance, deathtouch, lifelink\nAt the beginning of your end step, proliferate.",
+  "faces": [
+    {
+      "fits": true,
+      "description": {
+        "onResolve": [],
+        "tapForMana": [],
+        "entersTapped": false,
+        "opponentFacing": [],
+        "ignoredParts": []
+      }
+    }
+  ]
+}

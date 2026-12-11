@@ -16,3 +16,4 @@ export { default as InvalidTranslationError } from "./InvalidTranslationError.js
 export type { CardEffects, UnsupportedReason } from "./CardEffects.js";
 export { default as validateTranslation } from "./validateTranslation.js";
 export type { TranslationValidation } from "./validateTranslation.js";
+export { default as translationSchema } from "./translationSchema.js";

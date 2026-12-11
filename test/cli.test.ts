@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,13 +10,20 @@ const cli = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
 const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 const cards = fileURLToPath(new URL("../src/cardData/fixtures/oracle-cards-sample.jsonl", import.meta.url));
+/** Cached translations of the fixture Decklists' cards, so no test needs the LLM. */
+const effects = fileURLToPath(new URL("./fixtures/effects", import.meta.url));
 
 /** Runs the CLI in a fresh working directory, so the default Game log directory lands there. */
 const run = (...args: string[]) => runIn(mkdtempSync(join(tmpdir(), "cli-")), ...args);
 
-/** Runs the CLI in the given working directory. */
+/** Runs the CLI in the given working directory, without an API key and (unless told otherwise) with the cached translations. */
 function runIn(cwd: string, ...args: string[]) {
-  const result = spawnSync(process.execPath, ["--import", tsx, cli, ...args], { cwd, encoding: "utf8" });
+  const env = { ...process.env, ANTHROPIC_API_KEY: undefined };
+  const result = spawnSync(process.execPath, ["--import", tsx, cli, "--effects", effects, ...args], {
+    cwd,
+    encoding: "utf8",
+    env,
+  });
   const { stdout } = result;
   /** stdout is the Batch summary ("Name: value" lines), a blank line, then the distribution table. */
   const summary = Object.fromEntries(
@@ -80,6 +87,19 @@ describe("cli", () => {
 
     expect(status).toBe(1);
     expect(stderr).toMatch(/line 4.*Sol Ring please/);
+  });
+
+  it("tells how many cards need translating when there is no API key, before writing any Game log", () => {
+    const empty = mkdtempSync(join(tmpdir(), "cli-effects-"));
+    const cwd = mkdtempSync(join(tmpdir(), "cli-"));
+
+    const { status, stdout, stderr } = runIn(cwd, fixture("marwyn-decklist.txt"), "--cards", cards, "--effects", empty);
+
+    expect(status).toBe(1);
+    expect(stdout).toBe("");
+    expect(stderr).toContain("2 cards need translating, but ANTHROPIC_API_KEY is not set");
+    expect(stderr).toContain("Marwyn, the Nurturer, Forest");
+    expect(existsSync(join(cwd, "results"))).toBe(false);
   });
 
   it("fails when no commander is given", () => {

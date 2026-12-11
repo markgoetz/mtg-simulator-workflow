@@ -78,6 +78,28 @@ module.exports = {
       from: { path: "^src/(?!cli/|batch/|effectCache/)[^/]+" },
       to: { path: "^src/effectCache/" },
     },
+    {
+      name: "llm-translator-sits-beside-effect-cache",
+      severity: "error",
+      comment:
+        "The LLM translator uses the effect schema and card data only; it knows nothing of the cache or the batch.",
+      from: { path: "^src/llmTranslator/" },
+      to: { path: "^src/(?!llmTranslator/|effectSchema/|cardData/)[^/]+/" },
+    },
+    {
+      name: "only-cli-imports-llm-translator",
+      severity: "error",
+      comment: "Only the CLI wires the LLM translator in; the rules engine, batch and cache never call an LLM.",
+      from: { path: "^(src|scripts)/(?!cli/|llmTranslator/)" },
+      to: { path: "^src/llmTranslator/" },
+    },
+    {
+      name: "only-llm-translator-imports-anthropic-sdk",
+      severity: "error",
+      comment: "The Anthropic SDK is used behind the LLM translator's client interface only.",
+      from: { path: "^(src|scripts)/(?!llmTranslator/)" },
+      to: { path: "node_modules/@anthropic-ai/" },
+    },
   ],
   options: {
     tsConfig: { fileName: "tsconfig.json" },

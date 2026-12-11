@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { EffectTranslator } from "../effectSchema/index.js";
+import { recordedTranslator, type EffectTranslator } from "../effectSchema/index.js";
+import type { LlmClient, LlmRequest } from "../llmTranslator/index.js";
 import runCli from "./runCli.js";
 
 const CARDS = fileURLToPath(new URL("../cardData/fixtures/oracle-cards-sample.jsonl", import.meta.url));
@@ -18,7 +19,10 @@ function decklistFile(name: string, lines: string[]): string {
 /** Runs the CLI with the fixture Card cache, writing the Game logs to a fresh directory. */
 async function play(...args: string[]) {
   const logs = join(mkdtempSync(join(tmpdir(), "runCli-")), "logs");
-  const out = await runCli([...args, "--cards", CARDS, "--logs", logs]);
+  const effects = join(mkdtempSync(join(tmpdir(), "runCli-")), "effects");
+  const out = await runCli([...args, "--cards", CARDS, "--logs", logs, "--effects", effects], {
+    effectTranslator: recordedTranslator({}),
+  });
   const gameLogs = () =>
     readdirSync(logs).map((file) =>
       readFileSync(join(logs, file), "utf8")
@@ -182,5 +186,115 @@ describe("runCli card effects", () => {
     }
 
     expect(readFileSync(earlier, "utf8")).toBe("earlier\n");
+  });
+});
+
+describe("runCli LLM translation", () => {
+  const NOTHING = { onResolve: [], tapForMana: [], entersTapped: false, opponentFacing: [], ignoredParts: [] };
+  const ANSWER = JSON.stringify({ faces: [{ fits: true, description: NOTHING }] });
+  const MARWYN = ["1 Marwyn, the Nurturer", "99 Forest"];
+  const scratch = () => mkdtempSync(join(tmpdir(), "runCli-"));
+
+  /** A fake Anthropic client that answers every request with a valid translation and keeps the requests. */
+  function fakeClient() {
+    const requests: LlmRequest[] = [];
+    const client: LlmClient = {
+      messages: {
+        create: (request) => {
+          requests.push(request);
+          return Promise.resolve({ content: [{ type: "text", text: ANSWER }], stop_reason: "end_turn" });
+        },
+      },
+    };
+    return { client, requests };
+  }
+
+  const args = (effects: string, ...extra: string[]) => [
+    decklistFile("marwyn.txt", MARWYN),
+    "--commander",
+    "Marwyn, the Nurturer",
+    "--cards",
+    CARDS,
+    "--games",
+    "1",
+    "--horizon",
+    "1",
+    "--effects",
+    effects,
+    ...extra,
+  ];
+
+  it("translates each card that is not cached once, with the default model, and caches the translations", async () => {
+    const effects = join(scratch(), "effects");
+    const { client, requests } = fakeClient();
+
+    await runCli(args(effects, "--logs", join(scratch(), "logs")), { llmClient: client });
+
+    expect(requests.map((r) => r.model)).toEqual(["claude-haiku-5-5", "claude-haiku-5-5"]);
+    expect(readdirSync(effects).sort()).toEqual(["forest.json", "marwyn-the-nurturer.json"]);
+  });
+
+  it("asks the model given by --translator-model", async () => {
+    const { client, requests } = fakeClient();
+
+    await runCli(
+      args(join(scratch(), "effects"), "--logs", join(scratch(), "logs"), "--translator-model", "claude-x"),
+      {
+        llmClient: client,
+      },
+    );
+
+    expect(new Set(requests.map((r) => r.model))).toEqual(new Set(["claude-x"]));
+  });
+
+  it("needs no API key and no LLM call once every card is cached", async () => {
+    const effects = join(scratch(), "effects");
+    await runCli(args(effects, "--logs", join(scratch(), "logs")), { llmClient: fakeClient().client });
+    const { client, requests } = fakeClient();
+
+    await runCli(args(effects, "--logs", join(scratch(), "logs")), { env: {}, llmClient: client });
+    await runCli(args(effects, "--logs", join(scratch(), "logs")), { env: {} });
+
+    expect(requests).toEqual([]);
+  });
+
+  it("fails without an API key when cards need translating, naming how many and which, and writes nothing", async () => {
+    const logs = join(scratch(), "logs");
+
+    await expect(runCli(args(join(scratch(), "effects"), "--logs", logs), { env: {} })).rejects.toThrow(
+      "2 cards need translating, but ANTHROPIC_API_KEY is not set. Set it to translate: Marwyn, the Nurturer, Forest. " +
+        "Cards already translated need no key.",
+    );
+    expect(existsSync(logs)).toBe(false);
+  });
+
+  it("says 1 card when only one needs translating, and shortens a long list", async () => {
+    const effects = join(scratch(), "effects");
+    await runCli(args(effects, "--logs", join(scratch(), "logs")), { llmClient: fakeClient().client });
+    writeFileSync(join(effects, "forest.json"), "{}");
+
+    await expect(runCli(args(effects, "--logs", join(scratch(), "logs")), { env: {} })).rejects.toThrow(
+      /^1 card needs translating, but ANTHROPIC_API_KEY is not set\. Set it to translate: Forest\./,
+    );
+  });
+
+  it("stops before the first Game, keeping the cached translations, when the API fails", async () => {
+    const effects = join(scratch(), "effects");
+    const logs = join(scratch(), "logs");
+    let calls = 0;
+    const client: LlmClient = {
+      messages: {
+        create: () => {
+          if (++calls === 2) return Promise.reject(new Error("529 overloaded"));
+          return Promise.resolve({ content: [{ type: "text", text: ANSWER }], stop_reason: "end_turn" });
+        },
+      },
+    };
+
+    await expect(runCli(args(effects, "--logs", logs), { llmClient: client })).rejects.toThrow(
+      /^Translating Forest failed: 529 overloaded$/,
+    );
+    expect(readdirSync(effects)).toEqual(["marwyn-the-nurturer.json"]);
+    expect(existsSync(logs)).toBe(false);
   });
 });

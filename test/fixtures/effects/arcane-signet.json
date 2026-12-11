@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "oracleText": "{T}: Add one mana of any color in your commander's color identity.",
+  "faces": [
+    {
+      "fits": true,
+      "description": {
+        "onResolve": [],
+        "tapForMana": ["commander-identity"],
+        "entersTapped": false,
+        "opponentFacing": [],
+        "ignoredParts": []
+      }
+    }
+  ]
+}
